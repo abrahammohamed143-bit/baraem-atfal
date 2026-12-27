@@ -145,6 +145,7 @@ var SECTIONS = [
   { id:'veg',     label:'الخضروات',       emoji:'🥕', color:'#7cb342' },
   { id:'transport', label:'المواصلات',    emoji:'🚌', color:'#5c6bc0' },
   { id:'videos',  label:'فيديوهات',       emoji:'📺', color:'#d81b60', wide:true },
+  { id:'smart',   label:'ألعاب ذكاء',     emoji:'🧠', color:'#3949ab', wide:true, clip:'sec-game' },
   { id:'game',    label:'العب معايا',     emoji:'🎮', color:'#ab47bc', wide:true },
   { id:'connect', label:'توصيل',          emoji:'🧩', color:'#00897b', wide:true, clip:'say-yalla' }
 ];
@@ -547,6 +548,7 @@ function nextRound() {
   game.target = String(target.n !== undefined ? target.n : target.l);
 
   var grid = document.getElementById('gameGrid');
+  if (!grid) return;   /* الطفل خرج من القسم قبل ما السؤال يظهر */
   grid.innerHTML = '';
   game.options.forEach(function (opt) {
     var b = el('button', 'game-card', opt.label);
@@ -1229,6 +1231,470 @@ function checkBoardDone() {
   setTimeout(newMatchBoard, 2300);
 }
 
+/* ---------------- ألعاب ذكاء ---------------- */
+
+var BRAIN_GAMES = [
+  { id:'memory', label:'لعبة الذاكرة',  emoji:'🃏', color:'#3949ab' },
+  { id:'shapes', label:'أشكال وألوان',  emoji:'🎨', color:'#ef6c00' }
+];
+
+var MEM_PAIRS = 4;        /* ٤ أزواج = ٨ كروت */
+var SCOL_TOTAL = 5;       /* ٥ أسئلة في لعبة الأشكال والألوان */
+
+var brain = { view:'menu' };
+
+var mem = { stars:0, open:[], locked:false, left:0 };
+
+var scol = { idx:0, stars:0, locked:false, rounds:[], promptClip:'' };
+
+/* شيل كلاس واحد بس من كلاسّات العنصر */
+function removeCls(node, cls) {
+  if (!node) return;
+  var re = new RegExp('(^|\\s)' + cls + '(?=\\s|$)', 'g');
+  node.className = node.className.replace(re, ' ').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+
+function pickOne(arr) { return arr[randomInt(arr.length)]; }
+function pickMany(arr, n) { return shuffle(arr).slice(0, n); }
+
+function swatchHtml(hex) {
+  return '<span class="swatch" style="background:' + hex + '"></span>';
+}
+
+function shapeHtml(shape, color) {
+  return '<span class="shape" style="color:' + color.hex + '">' + shape.svg + '</span>';
+}
+
+/* زر الرجوع لقايمة الألعاب */
+function brainMenuButton() {
+  var wrap = el('div', 'brain-menu-row');
+  var b = el('button', 'tile hw-again brain-back');
+  b.setAttribute('aria-label', 'الألعاب');
+  b.innerHTML = '<span class="t-emoji">🧠</span><span class="t-label">الألعاب</span>';
+  b.addEventListener('click', function () {
+    tapSound();
+    playClip('say-yalla');
+    renderSmart();
+  });
+  wrap.appendChild(b);
+  return wrap;
+}
+
+function renderSmart() {
+  saveLast('smart');
+  currentSection = 'smart';
+  brain.view = 'menu';
+  setTitle('ألعاب ذكاء');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip('say-yalla'); };
+  clear();
+
+  view.appendChild(el('div', 'brain-note', 'اختار لعبة 🧠'));
+
+  var grid = el('div', 'connect-menu');
+  BRAIN_GAMES.forEach(function (g) {
+    var b = el('button', 'tile');
+    b.style.background = g.color;
+    b.setAttribute('aria-label', g.label);
+    b.innerHTML = '<span class="t-emoji">' + g.emoji + '</span>' +
+                  '<span class="t-label">' + g.label + '</span>';
+    b.addEventListener('click', function () {
+      tapSound();
+      if (g.id === 'memory') renderMemory();
+      else renderShapeGame();
+    });
+    grid.appendChild(b);
+  });
+  view.appendChild(grid);
+}
+
+/* ---------- لعبة الذاكرة ---------- */
+
+function renderMemory() {
+  saveLast('smart');
+  currentSection = 'smart';
+  brain.view = 'memory';
+  setTitle('لعبة الذاكرة');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip('say-yalla'); };
+  clear();
+  preloadClips(['say-yalla', 'say-garreb', 'say-bravo', 'say-shater', 'say-tamam',
+                'say-helw', 'say-batal']);
+
+  var head = el('div', 'game-head');
+  var q = el('div', 'question', 'قلّب الكروت وطلّع الأزواج');
+  q.id = 'question';
+  var stars = el('div', 'stars', '⭐ ٠');
+  stars.id = 'stars';
+  head.appendChild(q);
+  head.appendChild(stars);
+  view.appendChild(head);
+
+  var board = el('div', 'mem-board');
+  board.id = 'memBoard';
+  view.appendChild(board);
+
+  var praise = el('div', 'praise', '');
+  praise.id = 'praise';
+  view.appendChild(praise);
+
+  view.appendChild(brainMenuButton());
+
+  playClip('say-yalla');
+  setTimeout(function () {
+    if (brain.view === 'memory' && currentSection === 'smart') newMemoryBoard();
+  }, 900);
+}
+
+function newMemoryBoard() {
+  mem.stars = 0;
+  mem.open = [];
+  mem.locked = false;
+  mem.left = MEM_PAIRS;
+
+  var board = document.getElementById('memBoard');
+  if (!board) return;
+  board.classList.remove('done');
+  board.innerHTML = '';
+
+  var praise = document.getElementById('praise');
+  if (praise) praise.textContent = '';
+
+  var starEl = document.getElementById('stars');
+  if (starEl) starEl.textContent = '⭐ ٠';
+
+  var items = pickMany(allItems(), MEM_PAIRS);
+  var deck = [];
+  items.forEach(function (it) {
+    deck.push({ key: it.name, item: it });
+    deck.push({ key: it.name, item: it });
+  });
+  deck = shuffle(deck);
+
+  deck.forEach(function (c) {
+    var b = el('button', 'mem-card');
+    b.setAttribute('data-key', c.key);
+    b.setAttribute('aria-label', 'كارت مقلوب');
+    b.innerHTML = '<span class="mem-inner">' +
+                    '<span class="mem-back" aria-hidden="true">🌱</span>' +
+                    '<span class="mem-face" aria-hidden="true">' + c.item.e + '</span>' +
+                  '</span>';
+    b.addEventListener('click', function () { tapMemCard(b, c); });
+    board.appendChild(b);
+  });
+
+  preloadClips(items.map(function (it) { return it.clip; }));
+}
+
+function tapMemCard(btn, card) {
+  if (mem.locked) return;
+  if (btn.className.indexOf('up') !== -1) return;
+  if (btn.className.indexOf('matched') !== -1) return;
+
+  btn.className += ' up';
+  btn.setAttribute('aria-label', card.item.name);
+  tapSound();
+  if (!mem.open.length) {
+    var oldPraise = document.getElementById('praise');
+    if (oldPraise) oldPraise.textContent = '';
+  }
+  mem.open.push({ btn: btn, card: card });
+
+  if (mem.open.length < 2) return;
+
+  var a = mem.open[0];
+  var b = mem.open[1];
+  mem.open = [];
+  var praise = document.getElementById('praise');
+
+  if (a.card.key === b.card.key) {
+    a.btn.className += ' matched';
+    b.btn.className += ' matched';
+    mem.stars++;
+    mem.left--;
+
+    var starEl = document.getElementById('stars');
+    if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(mem.stars);
+
+    happySound();
+    playClip(a.card.item.clip);
+    var pi = randomInt(PRAISE.length);
+    if (praise) praise.textContent = a.card.item.name + '! ' + PRAISE[pi];
+
+    if (mem.left <= 0) {
+      mem.locked = true;
+      var board = document.getElementById('memBoard');
+      if (board) board.className += ' done';
+      setTimeout(function () {
+        if (brain.view === 'memory' && currentSection === 'smart') memDone();
+      }, 1500);
+    }
+    return;
+  }
+
+  mem.locked = true;
+  a.btn.className += ' miss';
+  b.btn.className += ' miss';
+  softWrongSound();
+  if (praise) praise.textContent = 'جرّب تاني 🙂';
+
+  setTimeout(function () {
+    removeCls(a.btn, 'up');
+    removeCls(a.btn, 'miss');
+    removeCls(b.btn, 'up');
+    removeCls(b.btn, 'miss');
+    a.btn.setAttribute('aria-label', 'كارت مقلوب');
+    b.btn.setAttribute('aria-label', 'كارت مقلوب');
+    mem.locked = false;
+    var p = document.getElementById('praise');
+    if (p) p.textContent = '';
+  }, 950);
+}
+
+function memDone() {
+  happySound();
+  playClip('say-bravo');
+  brainDone({
+    title: 'شاطر! طلّعت كل الأزواج 🎉',
+    stars: mem.stars,
+    total: MEM_PAIRS,
+    againLabel: 'العب تاني',
+    onAgain: renderMemory
+  });
+}
+
+/* ---------- أشكال وألوان ---------- */
+
+function scolRoundColor() {
+  var t = pickOne(COLORS);
+  var others = pickMany(COLORS.filter(function (x) { return x.name !== t.name; }), 2);
+  return {
+    prompt: 'فين اللون ' + t.name + '؟',
+    clip: t.clip,
+    target: 'c:' + t.name,
+    choices: shuffle([{ key: 'c:' + t.name, html: swatchHtml(t.hex), label: 'لون ' + t.name }]
+      .concat(others.map(function (x) {
+        return { key: 'c:' + x.name, html: swatchHtml(x.hex), label: 'لون ' + x.name };
+      })))
+  };
+}
+
+function scolRoundShape() {
+  var t = pickOne(SHAPES);
+  var others = pickMany(SHAPES.filter(function (x) { return x.name !== t.name; }), 2);
+  return {
+    prompt: 'فين ' + t.name + '؟',
+    clip: t.clip,
+    target: 's:' + t.name,
+    choices: shuffle([{ key: 's:' + t.name, html: shapeHtml(t, t), label: t.name }]
+      .concat(others.map(function (x) {
+        return { key: 's:' + x.name, html: shapeHtml(x, x), label: x.name };
+      })))
+  };
+}
+
+/* سؤال مختلط: أشكال ملوّنة، ونسأل مرة على اللون ومرة على الشكل.
+   الألوان كلها مختلفة والأشكال كلها مختلفة، فالإجابة دايمًا واحدة. */
+function scolRoundMix() {
+  var ts = pickOne(SHAPES);
+  var tc = pickOne(COLORS);
+  var s2 = pickOne(SHAPES.filter(function (x) { return x.name !== ts.name; }));
+  var s3 = pickOne(SHAPES.filter(function (x) { return x.name !== ts.name && x.name !== s2.name; }));
+  var c2 = pickOne(COLORS.filter(function (x) { return x.name !== tc.name; }));
+  var c3 = pickOne(COLORS.filter(function (x) { return x.name !== tc.name && x.name !== c2.name; }));
+
+  var askColor = Math.random() < 0.5;
+  var cards = [
+    { shape: ts, color: tc },
+    { shape: s2, color: c2 },
+    { shape: s3, color: c3 }
+  ];
+
+  return {
+    prompt: askColor ? 'فين اللون ' + tc.name + '؟' : 'فين ' + ts.name + '؟',
+    clip: askColor ? tc.clip : ts.clip,
+    target: askColor ? 'c:' + tc.name : 's:' + ts.name,
+    choices: shuffle(cards.map(function (card) {
+      return {
+        key: askColor ? 'c:' + card.color.name : 's:' + card.shape.name,
+        html: shapeHtml(card.shape, card.color),
+        label: card.color.name + ' ' + card.shape.name
+      };
+    }))
+  };
+}
+
+function buildScolRounds() {
+  return [
+    scolRoundColor(),
+    scolRoundShape(),
+    scolRoundMix(),
+    scolRoundColor(),
+    scolRoundShape()
+  ];
+}
+
+function renderShapeGame() {
+  saveLast('smart');
+  currentSection = 'smart';
+  brain.view = 'shapes';
+  setTitle('أشكال وألوان');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip(scol.promptClip); };
+  clear();
+  preloadClips(['say-yalla', 'say-garreb', 'say-bravo', 'say-shater', 'say-tamam',
+                'say-helw', 'say-batal']);
+
+  scol.idx = 0;
+  scol.stars = 0;
+  scol.locked = false;
+  scol.rounds = buildScolRounds();
+  scol.promptClip = 'say-yalla';
+
+  var head = el('div', 'game-head');
+  var q = el('div', 'question', '');
+  q.id = 'question';
+  var stars = el('div', 'stars', '⭐ ٠');
+  stars.id = 'stars';
+  head.appendChild(q);
+  head.appendChild(stars);
+  view.appendChild(head);
+
+  var grid = el('div', 'game-grid');
+  grid.id = 'scolGrid';
+  view.appendChild(grid);
+
+  var praise = el('div', 'praise', '');
+  praise.id = 'praise';
+  view.appendChild(praise);
+
+  view.appendChild(brainMenuButton());
+
+  scolShowRound(['say-yalla']);
+}
+
+function scolShowRound(introClips) {
+  var r = scol.rounds[scol.idx];
+  if (!r) { scolFinish(); return; }
+  scol.locked = false;
+
+  var praise = document.getElementById('praise');
+  if (praise) praise.textContent = '';
+
+  var starEl = document.getElementById('stars');
+  if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(scol.stars);
+
+  var qEl = document.getElementById('question');
+  if (qEl) {
+    qEl.innerHTML = '<span class="q-text">' + r.prompt + '</span>' +
+                    '<span class="q-step">' + toArabicDigits(scol.idx + 1) +
+                    ' من ' + toArabicDigits(SCOL_TOTAL) + '</span>';
+  }
+
+  var grid = document.getElementById('scolGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  r.choices.forEach(function (c) {
+    var b = el('button', 'game-card', c.html);
+    b.setAttribute('data-key', c.key);
+    b.setAttribute('aria-label', c.label);
+    b.addEventListener('click', function () { scolAnswer(b, c, r); });
+    grid.appendChild(b);
+  });
+
+  scol.promptClip = r.clip;
+  preloadClips([r.clip]);
+
+  var seq = (introClips || []).concat([r.clip]);
+  setTimeout(function () {
+    if (brain.view === 'shapes' && currentSection === 'smart') playSequence(seq);
+  }, 220);
+}
+
+function scolAnswer(btn, choice, round) {
+  if (scol.locked) return;
+  var praise = document.getElementById('praise');
+
+  if (choice.key === round.target) {
+    scol.locked = true;
+    btn.classList.add('correct');
+    scol.stars++;
+
+    var starEl = document.getElementById('stars');
+    if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(scol.stars);
+
+    var pi = randomInt(PRAISE.length);
+    if (praise) praise.textContent = PRAISE[pi];
+    happySound();
+    playClip(PRAISE_CLIPS[pi]);
+
+    var last = scol.idx >= SCOL_TOTAL - 1;
+    setTimeout(function () {
+      if (brain.view !== 'shapes' || currentSection !== 'smart') return;
+      if (last) { scolFinish(); return; }
+      scol.idx++;
+      scolShowRound(['say-hw-next']);
+    }, 1900);
+  } else {
+    removeCls(btn, 'wrong');
+    void btn.offsetWidth;
+    btn.className += ' wrong';
+    setTimeout(function () { removeCls(btn, 'wrong'); }, 600);
+    softWrongSound();
+    if (praise) praise.textContent = 'جرّب تاني 🙂';
+    playClip('say-garreb');
+  }
+}
+
+function scolFinish() {
+  happySound();
+  playClip('say-bravo');
+  brainDone({
+    title: 'شاطر! خلّصت كل الأسئلة 🎉',
+    stars: scol.stars,
+    total: SCOL_TOTAL,
+    againLabel: 'العب تاني',
+    onAgain: renderShapeGame
+  });
+}
+
+/* ---------- شاشة الخلاص ---------- */
+
+function brainDone(o) {
+  brain.view = 'done';
+  setTitle('ألعاب ذكاء');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip('say-bravo'); };
+  clear();
+
+  var box = el('div', 'hw-done brain-done');
+  box.innerHTML =
+    '<div class="hw-big">🎉</div>' +
+    '<div class="hw-done-title">' + o.title + '</div>' +
+    '<div class="hw-done-stars">⭐ ' + toArabicDigits(o.stars) + ' من ' +
+      toArabicDigits(o.total) + '</div>';
+
+  var again = el('button', 'tile hw-again');
+  again.setAttribute('aria-label', o.againLabel);
+  again.innerHTML = '<span class="t-emoji">🔁</span><span class="t-label">' + o.againLabel + '</span>';
+  again.addEventListener('click', function () {
+    tapSound();
+    o.onAgain();
+  });
+  box.appendChild(again);
+
+  var other = el('button', 'tile hw-again brain-other');
+  other.setAttribute('aria-label', 'لعبة تانية');
+  other.innerHTML = '<span class="t-emoji">🧠</span><span class="t-label">لعبة تانية</span>';
+  other.addEventListener('click', function () {
+    tapSound();
+    renderSmart();
+  });
+  box.appendChild(other);
+
+  view.appendChild(box);
+}
+
 /* ---------------- فيديوهات ---------------- */
 
 var VIDEO_NOTE = 'الفيديوهات محتاجة إنترنت، وممكن يظهر إعلان صغير قبل ما تبدأ.';
@@ -1370,6 +1836,7 @@ function openSection(id) {
   else if (id === 'shapes') renderShapes();
   else if (id === 'game') renderGame();
   else if (id === 'connect') renderConnect();
+  else if (id === 'smart') renderSmart();
   else if (id === 'videos') renderVideos();
   else if (id === 'homework') renderHomework();
   else if (CONTENT[id]) renderContent(id);

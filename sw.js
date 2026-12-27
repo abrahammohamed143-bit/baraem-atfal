@@ -1,5 +1,5 @@
 /* براعم - offline cache */
-var CACHE = 'baraem-atfal-v7';
+var CACHE = 'baraem-atfal-v8';
 
 var CORE = [
   './',

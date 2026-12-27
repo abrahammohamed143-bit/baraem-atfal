@@ -265,13 +265,16 @@ body.video-open{overflow:hidden}
   font-size:clamp(14px,3.9vw,17px);font-weight:700;color:#5d4037;line-height:1.8;
 }
 
-/* دلوقتي بقى فيه ١٢ كارت في الرئيسية: بنقرّب المسافات شوية عشان كلهم يبانوا من غير سكرول */
+/* دلوقتي بقى فيه ١٣ كارت في الرئيسية: بنقرّب المسافات شوية عشان كلهم يبانوا من غير سكرول */
 @media (max-height:1000px) and (max-width:719px){
-  .home-grid{gap:10px}
-  .tile{padding:7px 8px;gap:3px}
-  .tile .t-emoji{font-size:clamp(30px,8.7vw,48px)}
-  .tile .t-label{font-size:clamp(14px,4.1vw,20px)}
-  .tile.hw-tile{padding:10px 14px}
+  #view{padding-bottom:10px}
+  .home-grid{gap:7px}
+  .tile{padding:5px 8px;gap:3px}
+  .tile.wide{padding:3px 10px}
+  .tile .t-emoji{font-size:clamp(29px,8.4vw,46px)}
+  .tile.wide .t-emoji{font-size:clamp(25px,7.2vw,41px)}
+  .tile .t-label{font-size:clamp(13px,3.85vw,19px)}
+  .tile.hw-tile{padding:6px 14px}
 }
 
 /* شاشات الموبايل القصيرة: الكروت تفضل كلها في الشاشة من غير سكرول */
@@ -297,4 +300,75 @@ body.video-open{overflow:hidden}
   .connect-menu .tile{min-height:30vh}
   .match-card{min-height:22vh}
   .video-grid{grid-template-columns:1fr 1fr}
+}
+
+/* ---------- ألعاب ذكاء ---------- */
+.brain-note{
+  margin:6px 0 12px;padding:12px 14px;text-align:center;line-height:1.7;
+  font-size:clamp(15px,4.2vw,18px);font-weight:700;color:#4527a0;
+  background:#fff;border:2px dashed #b39ddb;border-radius:20px;
+}
+
+/* لعبة الذاكرة: ٤ في ٢ كروت بتتقلب */
+.mem-board{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:2px;
+}
+.mem-card{
+  position:relative;padding:0;border:0;background:transparent;
+  height:clamp(84px,13.2vh,126px);
+  perspective:700px;cursor:pointer;font-family:inherit;
+  -webkit-appearance:none;appearance:none;
+}
+.mem-inner{
+  position:absolute;inset:0;display:block;
+  transition:transform .38s ease;transform-style:preserve-3d;
+}
+.mem-card.up .mem-inner{transform:rotateY(180deg)}
+.mem-back,.mem-face{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  border-radius:22px;overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  box-shadow:0 6px 0 rgba(0,0,0,.16);
+}
+.mem-back{
+  background:linear-gradient(160deg,#5c6bc0,#3949ab);
+  border:3px solid #283593;
+  font-size:clamp(34px,10.5vw,56px);line-height:1;
+}
+.mem-face{
+  background:#fff;border:4px solid #b39ddb;
+  font-size:clamp(38px,11.5vw,62px);line-height:1;
+  transform:rotateY(180deg);
+}
+.mem-card.matched .mem-face{background:#c8e6c9;border-color:#43a047;animation:mempop .5s ease}
+@keyframes mempop{
+  0%{transform:rotateY(180deg) scale(1)}
+  40%{transform:rotateY(180deg) scale(1.08)}
+  100%{transform:rotateY(180deg) scale(1)}
+}
+.mem-card.miss .mem-face{border-color:#ffb74d}
+.mem-card:active .mem-inner{transform:scale(.96)}
+.mem-card.up:active .mem-inner{transform:rotateY(180deg) scale(.96)}
+
+.brain-menu-row{display:flex;justify-content:center;margin-top:20px}
+.brain-back{background:#5c6bc0}
+.brain-done .brain-other{background:#5c6bc0}
+
+@media (min-width:720px){
+  .mem-board{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:660px;margin-inline:auto}
+  .mem-card{height:clamp(120px,17vh,190px)}
+}
+
+/* موبايلات قصيرة أوي (زي iPhone SE): كل الكروت تفضل في الشاشة */
+@media (max-height:700px) and (max-width:719px){
+  #topbar{padding:6px 10px 4px}
+  .round-btn{width:52px;height:52px;font-size:25px}
+  #title{font-size:clamp(20px,5.6vw,28px)}
+  .home-grid{gap:5px}
+  .tile{padding:3px 6px;gap:1px}
+  .tile.wide{padding:2px 8px}
+  .tile .t-emoji{font-size:clamp(24px,7vw,36px)}
+  .tile.wide .t-emoji{font-size:clamp(22px,6.4vw,32px)}
+  .tile .t-label{font-size:clamp(12px,3.4vw,16px)}
+  .tile.hw-tile{padding:4px 12px}
 }

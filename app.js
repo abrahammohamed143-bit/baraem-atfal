@@ -144,7 +144,7 @@ var SECTIONS = [
   { id:'fruits',  label:'الفاكهة',        emoji:'🍓', color:'#ec407a' },
   { id:'veg',     label:'الخضروات',       emoji:'🥕', color:'#7cb342' },
   { id:'transport', label:'المواصلات',    emoji:'🚌', color:'#5c6bc0' },
-  { id:'videos',  label:'فيديوهات',       emoji:'📺', color:'#d81b60', wide:true },
+  { id:'videos',  label:'فيديوهات',       emoji:'📺', color:'#d81b60', wide:true, clip:'sec-videos' },
   { id:'smart',   label:'ألعاب ذكاء',     emoji:'🧠', color:'#3949ab', wide:true, clip:'sec-game' },
   { id:'game',    label:'العب معايا',     emoji:'🎮', color:'#ab47bc', wide:true },
   { id:'connect', label:'توصيل',          emoji:'🧩', color:'#00897b', wide:true, clip:'say-yalla' }
@@ -337,7 +337,7 @@ function renderHome() {
   currentSection = 'home';
   setTitle('براعم');
   preloadClips(['sec-letters', 'sec-numbers', 'sec-colors', 'sec-shapes', 'sec-game',
-                'sec-animals', 'sec-fruits', 'sec-veg', 'sec-transport', 'sec-homework']);
+                'sec-animals', 'sec-fruits', 'sec-veg', 'sec-transport', 'sec-homework', 'sec-videos']);
   soundBtn.hidden = true;
   clear();
   var grid = el('div', 'home-grid');

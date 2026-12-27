@@ -28,3 +28,15 @@ python3 -m http.server 8080
 ## النشر
 
 GitHub Pages من خلال GitHub Actions (`.github/workflows/deploy.yml`).
+
+## نسخة Android (APK)
+
+فيه نسخة APK من براعم تتثبت على الموبايل وتشتغل من غير متصفح، بنفس المحتوى والصوت (الأوفلاين كله جوه الـ APK، والفيديوهات بس محتاجة نت). المشروع في مجلد `android/`، والبناء والنشر بيحصلوا أوتوماتيك على GitHub Actions مع كل push للـ main.
+
+آخر نسخة للتنزيل دايمًا من هنا:
+
+```
+https://github.com/abrahammohamed143-bit/baraem-atfal/releases/latest/download/baraem-atfal.apk
+```
+
+طريقة التثبيت: افتح اللينك من الموبايل، نزّل الملف، وافتحه؛ لو الجهاز سأل، اسمح بالتثبيت من المتصفح/المصدر ده مرة واحدة. التفاصيل في `android/README.md`.

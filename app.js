@@ -78,6 +78,21 @@ var SECTIONS = [
   { id:'game',    label:'العب معايا',     emoji:'🎮', color:'#ab47bc', wide:true }
 ];
 
+/* one bundled clip per item, matching the files in audio/ */
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+LETTERS.forEach(function (it, i) {
+  it.clip  = 'letter-' + pad2(i + 1);
+  it.qclip = 'q-letter-' + pad2(i + 1);
+});
+NUMBERS.forEach(function (it, i) {
+  it.clip  = 'number-' + pad2(i + 1);
+  it.qclip = 'q-number-' + pad2(i + 1);
+});
+COLORS.forEach(function (it, i) { it.clip = 'color-' + pad2(i + 1); });
+SHAPES.forEach(function (it, i) { it.clip = 'shape-' + pad2(i + 1); });
+SECTIONS.forEach(function (s) { s.clip = 'sec-' + s.id; });
+
 var STORE_KEY = 'atfal:lastSection';
 
 /* ---------------- dom ---------------- */
@@ -86,7 +101,6 @@ var view    = document.getElementById('view');
 var titleEl = document.getElementById('title');
 var homeBtn = document.getElementById('homeBtn');
 var soundBtn= document.getElementById('soundBtn');
-var noteEl  = document.getElementById('voiceNote');
 
 /* ---------------- sound ---------------- */
 
@@ -134,60 +148,86 @@ function tapSound() {
   tone(880, 0, 0.07, 0.05, 'triangle');
 }
 
-/* ---------------- speech ---------------- */
+/* ---------------- bundled voice clips ---------------- */
 
-var arabicVoice = null;
-var voicesSeen  = false;
-var noteShown   = false;
+var AUDIO_BASE = 'audio/';
+
+var clips   = {};   /* src -> HTMLAudioElement (preloaded, reused) */
+var missing = {};   /* src -> true when the file could not be loaded */
 
 var currentSection = 'home';
 
-function refreshNote() {
-  noteEl.hidden = !(noteShown && currentSection === 'home');
+function clipEl(name) {
+  var src = AUDIO_BASE + name + '.mp3';
+  var a = clips[src];
+  if (a) return a;
+  a = new Audio();
+  a.preload = 'auto';
+  a.src = src;
+  a.addEventListener('error', function () { missing[src] = true; });
+  clips[src] = a;
+  return a;
 }
 
-function showVoiceNote() {
-  if (noteShown) return;
-  noteShown = true;
-  refreshNote();
-}
-
-function pickVoice() {
-  if (!('speechSynthesis' in window)) return;
-  var voices = speechSynthesis.getVoices() || [];
-  if (!voices.length) return;
-  voicesSeen = true;
-  var eg = null, any = null;
-  for (var i = 0; i < voices.length; i++) {
-    var lang = (voices[i].lang || '').replace('_', '-').toLowerCase();
-    if (!any && lang.indexOf('ar') === 0) any = voices[i];
-    if (!eg && (lang === 'ar-eg' || lang.indexOf('ar-eg') === 0)) eg = voices[i];
-  }
-  arabicVoice = eg || any || null;
-  if (!arabicVoice) showVoiceNote();
-}
-
-function speak(text, opts) {
-  opts = opts || {};
-  if (!('speechSynthesis' in window)) { showVoiceNote(); return; }
-  try {
-    speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang   = 'ar-EG';
-    u.rate   = opts.rate || 0.85;
-    u.pitch  = 1.05;
-    u.volume = 1;
-    if (arabicVoice) u.voice = arabicVoice;
-    speechSynthesis.speak(u);
-  } catch (e) {
-    showVoiceNote();
+function stopClips(keep) {
+  for (var src in clips) {
+    if (clips[src] === keep) continue;
+    try {
+      if (!clips[src].paused) clips[src].pause();
+      clips[src].currentTime = 0;
+    } catch (e) {}
   }
 }
 
-if ('speechSynthesis' in window) {
-  pickVoice();
-  speechSynthesis.onvoiceschanged = pickVoice;
-  setTimeout(pickVoice, 900);
+function stopAudio() { stopClips(null); }
+
+/* plays a clip, or a list of clips back to back, one at a time.
+   Anything already playing stops first, and a missing file just stays silent. */
+var playToken = 0;
+
+function playSequence(names) {
+  if (!names) return;
+  if (typeof names === 'string') names = [names];
+  if (!names.length) return;
+
+  stopClips(null);
+  var token = ++playToken;
+  var i = 0;
+
+  function step() {
+    if (token !== playToken) return;
+    while (i < names.length && missing[AUDIO_BASE + names[i] + '.mp3']) i++;
+    if (i >= names.length) return;
+
+    var a;
+    try { a = clipEl(names[i++]); } catch (e) { return; }
+
+    var onEnd = function () {
+      a.removeEventListener('ended', onEnd);
+      if (token === playToken) step();
+    };
+    a.addEventListener('ended', onEnd);
+
+    try { a.currentTime = 0; } catch (e) {}
+    var p = a.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () {
+        a.removeEventListener('ended', onEnd);
+        if (token === playToken) step();
+      });
+    }
+  }
+
+  step();
+}
+
+function playClip(name) { playSequence(name); }
+
+function preloadClips(names) {
+  if (!names) return;
+  for (var i = 0; i < names.length; i++) {
+    try { clipEl(names[i]); } catch (e) {}
+  }
 }
 
 /* ---------------- helpers ---------------- */
@@ -218,8 +258,8 @@ function clear() {
 function renderHome() {
   saveLast('home');
   currentSection = 'home';
-  refreshNote();
   setTitle('براعم');
+  preloadClips(['sec-letters', 'sec-numbers', 'sec-colors', 'sec-shapes', 'sec-game']);
   soundBtn.hidden = true;
   clear();
   var grid = el('div', 'home-grid');
@@ -230,7 +270,7 @@ function renderHome() {
     b.innerHTML = '<span class="t-emoji">' + s.emoji + '</span><span class="t-label">' + s.label + '</span>';
     b.addEventListener('click', function () {
       tapSound();
-      speak(s.label);
+      playClip(s.clip);
       openSection(s.id);
     });
     grid.appendChild(b);
@@ -241,11 +281,11 @@ function renderHome() {
 function renderLetters() {
   saveLast('letters');
   currentSection = 'letters';
-  refreshNote();
   setTitle('الحروف العربية');
   soundBtn.hidden = false;
-  soundBtn.onclick = function () { speak('حروف عربية'); };
+  soundBtn.onclick = function () { playClip('sec-letters'); };
   clear();
+  preloadClips(LETTERS.map(function (x) { return x.clip; }));
   var grid = el('div', 'grid');
   LETTERS.forEach(function (item) {
     var b = el('button', 'card');
@@ -258,7 +298,7 @@ function renderLetters() {
       b.classList.remove('pop');
       void b.offsetWidth;
       b.classList.add('pop');
-      speak(item.name + '، ' + item.w);
+      playClip(item.clip);
     });
     grid.appendChild(b);
   });
@@ -268,11 +308,11 @@ function renderLetters() {
 function renderNumbers() {
   saveLast('numbers');
   currentSection = 'numbers';
-  refreshNote();
   setTitle('الأرقام');
   soundBtn.hidden = false;
-  soundBtn.onclick = function () { speak('أرقام'); };
+  soundBtn.onclick = function () { playClip('sec-numbers'); };
   clear();
+  preloadClips(NUMBERS.map(function (x) { return x.clip; }));
   var grid = el('div', 'grid');
   NUMBERS.forEach(function (item) {
     var dots = '';
@@ -287,7 +327,7 @@ function renderNumbers() {
       b.classList.remove('pop');
       void b.offsetWidth;
       b.classList.add('pop');
-      speak(item.name);
+      playClip(item.clip);
     });
     grid.appendChild(b);
   });
@@ -297,11 +337,11 @@ function renderNumbers() {
 function renderColors() {
   saveLast('colors');
   currentSection = 'colors';
-  refreshNote();
   setTitle('الألوان');
   soundBtn.hidden = false;
-  soundBtn.onclick = function () { speak('ألوان'); };
+  soundBtn.onclick = function () { playClip('sec-colors'); };
   clear();
+  preloadClips(COLORS.map(function (x) { return x.clip; }));
   var grid = el('div', 'grid');
   COLORS.forEach(function (c) {
     var b = el('button', 'card');
@@ -313,7 +353,7 @@ function renderColors() {
       b.classList.remove('pop');
       void b.offsetWidth;
       b.classList.add('pop');
-      speak(c.name);
+      playClip(c.clip);
     });
     grid.appendChild(b);
   });
@@ -323,11 +363,11 @@ function renderColors() {
 function renderShapes() {
   saveLast('shapes');
   currentSection = 'shapes';
-  refreshNote();
   setTitle('الأشكال');
   soundBtn.hidden = false;
-  soundBtn.onclick = function () { speak('أشكال'); };
+  soundBtn.onclick = function () { playClip('sec-shapes'); };
   clear();
+  preloadClips(SHAPES.map(function (x) { return x.clip; }));
   var grid = el('div', 'grid');
   SHAPES.forEach(function (s) {
     var b = el('button', 'card');
@@ -339,7 +379,7 @@ function renderShapes() {
       b.classList.remove('pop');
       void b.offsetWidth;
       b.classList.add('pop');
-      speak(s.name);
+      playClip(s.clip);
     });
     grid.appendChild(b);
   });
@@ -349,6 +389,7 @@ function renderShapes() {
 /* ---------------- game ---------------- */
 
 var PRAISE = ['برافو! 🌟', 'شاطر! 👏', 'تمام كده! 🎉', 'حلو أوي! 💖', 'أنت بطل! 🏅'];
+var PRAISE_CLIPS = ['say-bravo', 'say-shater', 'say-tamam', 'say-helw', 'say-batal'];
 
 var game = {
   round: 0,
@@ -356,16 +397,17 @@ var game = {
   target: null,
   locked: false,
   promptText: '',
+  promptClip: '',
   options: []
 };
 
 function renderGame() {
   saveLast('game');
   currentSection = 'game';
-  refreshNote();
   setTitle('العب معايا');
   game.stars = 0;
   clear();
+  preloadClips(['say-yalla', 'say-garreb', 'say-bravo', 'say-shater', 'say-tamam', 'say-helw', 'say-batal']);
 
   var head = el('div', 'game-head');
   var q = el('div', 'question', 'استنى شوية…');
@@ -385,9 +427,11 @@ function renderGame() {
   view.appendChild(praise);
 
   soundBtn.hidden = false;
-  soundBtn.onclick = function () { speak(game.promptText); };
+  soundBtn.onclick = function () { playClip(game.promptClip); };
 
-  nextRound();
+  game.promptClip = 'say-yalla';
+  playClip('say-yalla');
+  setTimeout(nextRound, 1500);
 }
 
 function randomInt(max) { return Math.floor(Math.random() * max); }
@@ -417,6 +461,8 @@ function nextRound() {
     game.promptText = 'فين رقم ' + target.name + '؟';
   }
 
+  game.promptClip = target.qclip;
+  preloadClips([game.promptClip]);
   game.options = shuffle(choices);
   game.target = String(target.n !== undefined ? target.n : target.l);
 
@@ -432,7 +478,7 @@ function nextRound() {
   var q = document.getElementById('question');
   if (q) q.textContent = game.promptText;
 
-  setTimeout(function () { speak(game.promptText); }, 260);
+  setTimeout(function () { playClip(game.promptClip); }, 260);
 }
 
 function shuffle(a) {
@@ -454,10 +500,11 @@ function answer(btn, id) {
     game.stars++;
     var starEl = document.getElementById('stars');
     if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(game.stars);
-    var msg = PRAISE[randomInt(PRAISE.length)];
+    var pi = randomInt(PRAISE.length);
+    var msg = PRAISE[pi];
     if (praise) praise.textContent = msg;
     happySound();
-    speak(msg.replace(/[^\u0600-\u06FF\s!]/g, '').trim() || 'برافو');
+    playClip(PRAISE_CLIPS[pi]);
     setTimeout(nextRound, 1600);
   } else {
     btn.classList.remove('wrong');
@@ -465,7 +512,7 @@ function answer(btn, id) {
     btn.classList.add('wrong');
     softWrongSound();
     if (praise) praise.textContent = 'جرّب تاني 🙂';
-    speak('جرّب تاني', { rate: 0.8 });
+    playClip('say-garreb');
   }
 }
 
@@ -493,7 +540,7 @@ function openSection(id) {
 homeBtn.addEventListener('click', function () {
   initAudio();
   tapSound();
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  stopAudio();
   renderHome();
 });
 

@@ -1,6 +1,7 @@
 /* براعم - offline cache */
-var CACHE = 'baraem-atfal-v3';
-var ASSETS = [
+var CACHE = 'baraem-atfal-v4';
+
+var CORE = [
   './',
   './index.html',
   './styles.css',
@@ -11,10 +12,124 @@ var ASSETS = [
   './icons/icon-maskable-512.png'
 ];
 
+/* كل مقاطع الصوت المدمجة: تتخزن مع التطبيق عشان يشتغل من غير نت */
+var AUDIO = [
+  './audio/color-01.mp3',
+  './audio/color-02.mp3',
+  './audio/color-03.mp3',
+  './audio/color-04.mp3',
+  './audio/color-05.mp3',
+  './audio/color-06.mp3',
+  './audio/color-07.mp3',
+  './audio/color-08.mp3',
+  './audio/color-09.mp3',
+  './audio/color-10.mp3',
+  './audio/letter-01.mp3',
+  './audio/letter-02.mp3',
+  './audio/letter-03.mp3',
+  './audio/letter-04.mp3',
+  './audio/letter-05.mp3',
+  './audio/letter-06.mp3',
+  './audio/letter-07.mp3',
+  './audio/letter-08.mp3',
+  './audio/letter-09.mp3',
+  './audio/letter-10.mp3',
+  './audio/letter-11.mp3',
+  './audio/letter-12.mp3',
+  './audio/letter-13.mp3',
+  './audio/letter-14.mp3',
+  './audio/letter-15.mp3',
+  './audio/letter-16.mp3',
+  './audio/letter-17.mp3',
+  './audio/letter-18.mp3',
+  './audio/letter-19.mp3',
+  './audio/letter-20.mp3',
+  './audio/letter-21.mp3',
+  './audio/letter-22.mp3',
+  './audio/letter-23.mp3',
+  './audio/letter-24.mp3',
+  './audio/letter-25.mp3',
+  './audio/letter-26.mp3',
+  './audio/letter-27.mp3',
+  './audio/letter-28.mp3',
+  './audio/number-01.mp3',
+  './audio/number-02.mp3',
+  './audio/number-03.mp3',
+  './audio/number-04.mp3',
+  './audio/number-05.mp3',
+  './audio/number-06.mp3',
+  './audio/number-07.mp3',
+  './audio/number-08.mp3',
+  './audio/number-09.mp3',
+  './audio/number-10.mp3',
+  './audio/q-letter-01.mp3',
+  './audio/q-letter-02.mp3',
+  './audio/q-letter-03.mp3',
+  './audio/q-letter-04.mp3',
+  './audio/q-letter-05.mp3',
+  './audio/q-letter-06.mp3',
+  './audio/q-letter-07.mp3',
+  './audio/q-letter-08.mp3',
+  './audio/q-letter-09.mp3',
+  './audio/q-letter-10.mp3',
+  './audio/q-letter-11.mp3',
+  './audio/q-letter-12.mp3',
+  './audio/q-letter-13.mp3',
+  './audio/q-letter-14.mp3',
+  './audio/q-letter-15.mp3',
+  './audio/q-letter-16.mp3',
+  './audio/q-letter-17.mp3',
+  './audio/q-letter-18.mp3',
+  './audio/q-letter-19.mp3',
+  './audio/q-letter-20.mp3',
+  './audio/q-letter-21.mp3',
+  './audio/q-letter-22.mp3',
+  './audio/q-letter-23.mp3',
+  './audio/q-letter-24.mp3',
+  './audio/q-letter-25.mp3',
+  './audio/q-letter-26.mp3',
+  './audio/q-letter-27.mp3',
+  './audio/q-letter-28.mp3',
+  './audio/q-number-01.mp3',
+  './audio/q-number-02.mp3',
+  './audio/q-number-03.mp3',
+  './audio/q-number-04.mp3',
+  './audio/q-number-05.mp3',
+  './audio/q-number-06.mp3',
+  './audio/q-number-07.mp3',
+  './audio/q-number-08.mp3',
+  './audio/q-number-09.mp3',
+  './audio/q-number-10.mp3',
+  './audio/say-batal.mp3',
+  './audio/say-bravo.mp3',
+  './audio/say-garreb.mp3',
+  './audio/say-helw.mp3',
+  './audio/say-shater.mp3',
+  './audio/say-tamam.mp3',
+  './audio/say-yalla.mp3',
+  './audio/sec-colors.mp3',
+  './audio/sec-game.mp3',
+  './audio/sec-letters.mp3',
+  './audio/sec-numbers.mp3',
+  './audio/sec-shapes.mp3',
+  './audio/shape-01.mp3',
+  './audio/shape-02.mp3',
+  './audio/shape-03.mp3',
+  './audio/shape-04.mp3',
+  './audio/shape-05.mp3',
+  './audio/shape-06.mp3'
+];
+
 self.addEventListener('install', function (e) {
   e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(CACHE).then(function (c) {
+      return c.addAll(CORE).then(function () {
+        /* مقطع ناقص مايوقفش التثبيت */
+        return Promise.all(AUDIO.map(function (u) {
+          return c.add(u).catch(function () { return null; });
+        }));
+      });
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 

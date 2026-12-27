@@ -121,6 +121,19 @@ var TRANSPORT = [
   { e:'🚒', name:'عربية مطافي'  }
 ];
 
+/* مقاطع تعليمية عربية من قنوات أطفال معروفة، كل واحد متأكدين منه بـ oEmbed.
+   الفيديوهات والصور المصغّرة مش بتتخزن في الكاش: محتاجة نت. */
+var VIDEOS = [
+  { id:'ZnnPhPAWxg4', title:'أنشودة الحروف - ألف أرنب يجري يلعب', ch:'قناة طم طم',        topic:'الحروف' },
+  { id:'itFDZmIZ6pg', title:'الحروف العربية مع الحيوانات',              ch:'تعلم مع زكريا',   topic:'الحروف' },
+  { id:'jZEfFe9qrxE', title:'أنشودة الأرقام والأعداد العربية',          ch:'قناة أسرتنا',     topic:'الأرقام' },
+  { id:'VHaxwR0wgeg', title:'أغنية أجمل الألوان للأطفال',               ch:'قناة طم طم',      topic:'الألوان' },
+  { id:'yB6-C6sHSeA', title:'أنشودة الأشكال للأطفال',                   ch:'قناة طم طم',      topic:'الأشكال' },
+  { id:'VBpyWz8cMMI', title:'أنشودة الحيوانات',                         ch:'قناة أسرتنا',     topic:'الحيوانات' },
+  { id:'Pf1Y0JtfMPU', title:'أنشودة الخضروات',                          ch:'قناة أسرتنا',     topic:'الخضروات' },
+  { id:'YyXkAFOyatw', title:'قصة الفيل وأصدقاءه الحيوانات',             ch:'فلاش توونز',      topic:'قصة' }
+];
+
 var SECTIONS = [
   { id:'homework', label:'واجبي',         emoji:'📚', color:'#ef6c00', wide:true },
   { id:'letters', label:'الحروف العربية', emoji:'🔤', color:'#ef5350' },
@@ -131,6 +144,7 @@ var SECTIONS = [
   { id:'fruits',  label:'الفاكهة',        emoji:'🍓', color:'#ec407a' },
   { id:'veg',     label:'الخضروات',       emoji:'🥕', color:'#7cb342' },
   { id:'transport', label:'المواصلات',    emoji:'🚌', color:'#5c6bc0' },
+  { id:'videos',  label:'فيديوهات',       emoji:'📺', color:'#d81b60', wide:true },
   { id:'game',    label:'العب معايا',     emoji:'🎮', color:'#ab47bc', wide:true },
   { id:'connect', label:'توصيل',          emoji:'🧩', color:'#00897b', wide:true, clip:'say-yalla' }
 ];
@@ -311,6 +325,7 @@ function readLast() {
 function setTitle(t) { titleEl.textContent = t; }
 
 function clear() {
+  closeVideo();
   view.innerHTML = '';
 }
 
@@ -1214,6 +1229,133 @@ function checkBoardDone() {
   setTimeout(newMatchBoard, 2300);
 }
 
+/* ---------------- فيديوهات ---------------- */
+
+var VIDEO_NOTE = 'الفيديوهات محتاجة إنترنت، وممكن يظهر إعلان صغير قبل ما تبدأ.';
+
+function videoThumb(id) { return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; }
+
+function videoEmbed(id) {
+  return 'https://www.youtube-nocookie.com/embed/' + id +
+         '?rel=0&modestbranding=1&playsinline=1';
+}
+
+var videoLayer = null;
+
+/* بنشيل الـ iframe من الصفحة، وده بيوقّف التشغيل فورًا */
+function closeVideo() {
+  if (!videoLayer) return;
+  var frame = videoLayer.querySelector('iframe');
+  if (frame) { try { frame.src = 'about:blank'; } catch (e) {} }
+  if (videoLayer.parentNode) videoLayer.parentNode.removeChild(videoLayer);
+  videoLayer = null;
+  document.body.classList.remove('video-open');
+}
+
+/* لاعب واحد بس في المرة: أي فيديو جديد بيقفل اللي قبله */
+function openVideo(v) {
+  closeVideo();
+  stopAudio();
+
+  var layer = el('div', 'video-layer');
+  layer.id = 'videoLayer';
+  layer.setAttribute('role', 'dialog');
+  layer.setAttribute('aria-modal', 'true');
+  layer.setAttribute('aria-label', v.title);
+
+  var bar = el('div', 'video-bar');
+  var ttl = el('div', 'video-bar-title', v.title);
+  var close = el('button', 'video-close', '✕ إغلق');
+  close.setAttribute('aria-label', 'اقفل الفيديو');
+  close.addEventListener('click', function () { tapSound(); closeVideo(); });
+  bar.appendChild(ttl);
+  bar.appendChild(close);
+
+  var frameBox = el('div', 'video-frame');
+  var frame = document.createElement('iframe');
+  frame.src = videoEmbed(v.id);
+  frame.title = v.title;
+  frame.setAttribute('allow',
+    'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen');
+  frame.setAttribute('allowfullscreen', '');
+  frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  frameBox.appendChild(frame);
+
+  layer.appendChild(bar);
+  layer.appendChild(frameBox);
+  document.body.appendChild(layer);
+  document.body.classList.add('video-open');
+  videoLayer = layer;
+}
+
+function videosOfflineBox() {
+  var box = el('div', 'videos-offline');
+  box.innerHTML =
+    '<div class="vo-big">📴</div>' +
+    '<div class="vo-title">مفيش إنترنت دلوقتي</div>' +
+    '<div class="vo-text">الفيديوهات محتاجة نت عشان تشتغل.<br>باقي التطبيق كله شغال عادي من غير نت.</div>';
+
+  var again = el('button', 'tile hw-again');
+  again.setAttribute('aria-label', 'جرّب تاني');
+  again.innerHTML = '<span class="t-emoji">🔄</span><span class="t-label">جرّب تاني</span>';
+  again.addEventListener('click', function () { tapSound(); renderVideos(); });
+  box.appendChild(again);
+  return box;
+}
+
+function renderVideos() {
+  saveLast('videos');
+  currentSection = 'videos';
+  setTitle('فيديوهات');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  view.appendChild(el('div', 'videos-note', VIDEO_NOTE));
+
+  if (navigator.onLine === false) {
+    view.appendChild(videosOfflineBox());
+    return;
+  }
+
+  var grid = el('div', 'video-grid');
+  VIDEOS.forEach(function (v) {
+    var b = el('button', 'video-card');
+    b.setAttribute('aria-label', v.title);
+    b.innerHTML =
+      '<span class="vc-thumb">' +
+        '<img src="' + videoThumb(v.id) + '" alt="" width="480" height="360" loading="lazy">' +
+        '<span class="vc-play" aria-hidden="true">▶</span>' +
+      '</span>' +
+      '<span class="vc-text">' +
+        '<span class="vc-title">' + v.title + '</span>' +
+        '<span class="vc-ch">' + v.ch + ' · ' + v.topic + '</span>' +
+      '</span>';
+    var img = b.querySelector('img');
+    if (img) {
+      img.addEventListener('error', function () {
+        var th = b.querySelector('.vc-thumb');
+        if (th) th.className += ' no-thumb';
+      });
+    }
+    b.addEventListener('click', function () { tapSound(); openVideo(v); });
+    grid.appendChild(b);
+  });
+  view.appendChild(grid);
+}
+
+/* لو النت قطع أو رجع والتطبيق واقف على الفيديوهات، الشاشة تتحدّث لوحدها */
+window.addEventListener('online', function () {
+  if (currentSection === 'videos') renderVideos();
+});
+window.addEventListener('offline', function () {
+  if (currentSection === 'videos') renderVideos();
+});
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') closeVideo();
+});
+
 /* ---------------- routing ---------------- */
 
 function openSection(id) {
@@ -1228,6 +1370,7 @@ function openSection(id) {
   else if (id === 'shapes') renderShapes();
   else if (id === 'game') renderGame();
   else if (id === 'connect') renderConnect();
+  else if (id === 'videos') renderVideos();
   else if (id === 'homework') renderHomework();
   else if (CONTENT[id]) renderContent(id);
   else renderHome();

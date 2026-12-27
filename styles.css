@@ -189,6 +189,91 @@ body{
 .match-board.done .match-card.locked{animation:pop .6s ease}
 
 
+/* ---------- فيديوهات ---------- */
+.videos-note{
+  margin:6px 0 14px;padding:12px 14px;text-align:center;line-height:1.7;
+  font-size:clamp(14px,3.9vw,17px);font-weight:700;color:#5d4037;
+  background:#fff;border:2px dashed #ffcc80;border-radius:20px;
+}
+.video-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.video-card{
+  display:block;width:100%;padding:0;overflow:hidden;
+  background:var(--card);border:3px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);cursor:pointer;font-family:inherit;color:var(--ink);
+  transition:transform .08s ease;
+}
+.video-card:active{transform:scale(.97)}
+.video-card .vc-thumb{
+  position:relative;display:block;width:100%;aspect-ratio:16/9;
+  background:#263238;overflow:hidden;
+}
+.video-card .vc-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.video-card .vc-thumb.no-thumb img{display:none}
+.video-card .vc-thumb.no-thumb::before{
+  content:"📺";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(46px,14vw,70px);
+}
+.video-card .vc-play{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:clamp(52px,16vw,74px);height:clamp(52px,16vw,74px);
+  display:flex;align-items:center;justify-content:center;
+  border-radius:50%;background:rgba(255,255,255,.92);color:#d81b60;
+  font-size:clamp(22px,7vw,32px);line-height:1;padding-inline-start:4px;
+  box-shadow:0 4px 12px rgba(0,0,0,.35);
+}
+.video-card .vc-text{display:block;padding:10px 12px 12px}
+.video-card .vc-title{
+  display:block;font-size:clamp(16px,4.6vw,20px);line-height:1.35;color:#37474f;
+}
+.video-card .vc-ch{
+  display:block;margin-top:4px;font-size:clamp(12px,3.5vw,15px);font-weight:700;color:#8d6e63;
+}
+
+/* شاشة الفيديو المفتوح: لاعب واحد بعرض الشاشة */
+body.video-open{overflow:hidden}
+.video-layer{
+  position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
+  background:rgba(27,27,47,.96);
+  padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 12px);
+}
+.video-bar{display:flex;align-items:center;gap:10px;padding:2px 2px 10px}
+.video-bar-title{
+  flex:1;min-width:0;text-align:center;color:#fff;line-height:1.3;
+  font-size:clamp(14px,4vw,18px);
+}
+.video-close{
+  flex:0 0 auto;border:none;border-radius:999px;background:#fff;color:#c62828;
+  font-family:inherit;font-size:clamp(15px,4.2vw,18px);font-weight:800;
+  padding:12px 18px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.3);
+}
+.video-close:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.video-frame{flex:1;display:flex;align-items:center;justify-content:center}
+.video-frame iframe{
+  width:100%;max-width:900px;aspect-ratio:16/9;border:0;border-radius:18px;
+  background:#000;box-shadow:0 10px 30px rgba(0,0,0,.5);
+}
+
+.videos-offline{
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+  margin-top:6px;padding:22px 16px 26px;text-align:center;
+  background:#fff;border:3px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+.videos-offline .vo-big{font-size:clamp(52px,16vw,80px);line-height:1}
+.videos-offline .vo-title{font-size:clamp(20px,5.6vw,26px);color:#c62828}
+.videos-offline .vo-text{
+  font-size:clamp(14px,3.9vw,17px);font-weight:700;color:#5d4037;line-height:1.8;
+}
+
+/* دلوقتي بقى فيه ١٢ كارت في الرئيسية: بنقرّب المسافات شوية عشان كلهم يبانوا من غير سكرول */
+@media (max-height:1000px) and (max-width:719px){
+  .home-grid{gap:10px}
+  .tile{padding:7px 8px;gap:3px}
+  .tile .t-emoji{font-size:clamp(30px,8.7vw,48px)}
+  .tile .t-label{font-size:clamp(14px,4.1vw,20px)}
+  .tile.hw-tile{padding:10px 14px}
+}
+
 /* شاشات الموبايل القصيرة: الكروت تفضل كلها في الشاشة من غير سكرول */
 @media (max-height:720px){
   .home-grid{gap:8px}
@@ -211,4 +296,5 @@ body{
   .connect-menu{grid-template-columns:1fr 1fr}
   .connect-menu .tile{min-height:30vh}
   .match-card{min-height:22vh}
+  .video-grid{grid-template-columns:1fr 1fr}
 }

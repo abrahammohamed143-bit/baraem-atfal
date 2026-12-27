@@ -1,5 +1,5 @@
 /* براعم - offline cache */
-var CACHE = 'baraem-atfal-v8';
+var CACHE = 'baraem-atfal-v9';
 
 var CORE = [
   './',
@@ -143,6 +143,7 @@ var AUDIO = [
   './audio/sec-numbers.mp3',
   './audio/sec-shapes.mp3',
   './audio/sec-transport.mp3',
+  './audio/sec-videos.mp3',
   './audio/sec-veg.mp3',
   './audio/shape-01.mp3',
   './audio/shape-02.mp3',

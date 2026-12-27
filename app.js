@@ -140,10 +140,16 @@ var arabicVoice = null;
 var voicesSeen  = false;
 var noteShown   = false;
 
+var currentSection = 'home';
+
+function refreshNote() {
+  noteEl.hidden = !(noteShown && currentSection === 'home');
+}
+
 function showVoiceNote() {
   if (noteShown) return;
   noteShown = true;
-  noteEl.hidden = false;
+  refreshNote();
 }
 
 function pickVoice() {
@@ -211,6 +217,8 @@ function clear() {
 
 function renderHome() {
   saveLast('home');
+  currentSection = 'home';
+  refreshNote();
   setTitle('براعم');
   soundBtn.hidden = true;
   clear();
@@ -232,6 +240,8 @@ function renderHome() {
 
 function renderLetters() {
   saveLast('letters');
+  currentSection = 'letters';
+  refreshNote();
   setTitle('الحروف العربية');
   soundBtn.hidden = false;
   soundBtn.onclick = function () { speak('حروف عربية'); };
@@ -257,6 +267,8 @@ function renderLetters() {
 
 function renderNumbers() {
   saveLast('numbers');
+  currentSection = 'numbers';
+  refreshNote();
   setTitle('الأرقام');
   soundBtn.hidden = false;
   soundBtn.onclick = function () { speak('أرقام'); };
@@ -284,6 +296,8 @@ function renderNumbers() {
 
 function renderColors() {
   saveLast('colors');
+  currentSection = 'colors';
+  refreshNote();
   setTitle('الألوان');
   soundBtn.hidden = false;
   soundBtn.onclick = function () { speak('ألوان'); };
@@ -308,6 +322,8 @@ function renderColors() {
 
 function renderShapes() {
   saveLast('shapes');
+  currentSection = 'shapes';
+  refreshNote();
   setTitle('الأشكال');
   soundBtn.hidden = false;
   soundBtn.onclick = function () { speak('أشكال'); };
@@ -345,6 +361,8 @@ var game = {
 
 function renderGame() {
   saveLast('game');
+  currentSection = 'game';
+  refreshNote();
   setTitle('العب معايا');
   game.stars = 0;
   clear();

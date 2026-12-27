@@ -1,5 +1,5 @@
-/* أتعلم وألعب - offline cache */
-var CACHE = 'baraem-atfal-v2';
+/* براعم - offline cache */
+var CACHE = 'baraem-atfal-v3';
 var ASSETS = [
   './',
   './index.html',

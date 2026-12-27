@@ -70,12 +70,68 @@ var SHAPES = [
   { name:'قلب',     color:'#ec407a', svg:'<svg viewBox="0 0 100 100"><path d="M50 88 C10 60 12 24 34 24 C44 24 50 32 50 38 C50 32 56 24 66 24 C88 24 90 60 50 88 Z" fill="currentColor"/></svg>' }
 ];
 
+/* محتوى الأقسام الجديدة: إيموجي كبير + الاسم، ومقطع صوتي لكل واحد */
+var ANIMALS = [
+  { e:'🦁', name:'أسد'    },
+  { e:'🐱', name:'قطة'    },
+  { e:'🐶', name:'كلب'    },
+  { e:'🐮', name:'بقرة'   },
+  { e:'🐴', name:'حصان'   },
+  { e:'🐑', name:'خروف'   },
+  { e:'🐘', name:'فيل'    },
+  { e:'🐵', name:'قرد'    },
+  { e:'🐓', name:'ديك'    },
+  { e:'🦆', name:'بطة'    },
+  { e:'🐰', name:'أرنب'   },
+  { e:'🐟', name:'سمكة'   }
+];
+
+var FRUITS = [
+  { e:'🍎', name:'تفاحة'  },
+  { e:'🍌', name:'موزة'   },
+  { e:'🍊', name:'برتقال' },
+  { e:'🍇', name:'عنب'    },
+  { e:'🍓', name:'فراولة' },
+  { e:'🍉', name:'بطيخ'   },
+  { e:'🥭', name:'مانجا'  },
+  { e:'🍋', name:'ليمون'  },
+  { e:'🍑', name:'خوخ'    },
+  { e:'🍍', name:'أناناس' }
+];
+
+var VEGGIES = [
+  { e:'🍅', name:'طماطم'   },
+  { e:'🥒', name:'خيار'    },
+  { e:'🥕', name:'جزر'     },
+  { e:'🥔', name:'بطاطس'   },
+  { e:'🧅', name:'بصل'     },
+  { e:'🍆', name:'باذنجان' },
+  { e:'🫑', name:'فلفل'    },
+  { e:'🌽', name:'ذرة'     }
+];
+
+var TRANSPORT = [
+  { e:'🚗', name:'عربية'        },
+  { e:'🚌', name:'أتوبيس'       },
+  { e:'✈️', name:'طيارة'        },
+  { e:'🚆', name:'قطر'          },
+  { e:'🚢', name:'مركب'         },
+  { e:'🚲', name:'عجلة'         },
+  { e:'🏍️', name:'موتوسيكل'     },
+  { e:'🚒', name:'عربية مطافي'  }
+];
+
 var SECTIONS = [
   { id:'letters', label:'الحروف العربية', emoji:'🔤', color:'#ef5350' },
   { id:'numbers', label:'الأرقام',        emoji:'🔢', color:'#42a5f5' },
   { id:'colors',  label:'الألوان',        emoji:'🎨', color:'#ffa726' },
   { id:'shapes',  label:'الأشكال',        emoji:'🔺', color:'#66bb6a' },
-  { id:'game',    label:'العب معايا',     emoji:'🎮', color:'#ab47bc', wide:true }
+  { id:'animals', label:'الحيوانات',      emoji:'🦁', color:'#8d6e63' },
+  { id:'fruits',  label:'الفاكهة',        emoji:'🍓', color:'#ec407a' },
+  { id:'veg',     label:'الخضروات',       emoji:'🥕', color:'#7cb342' },
+  { id:'transport', label:'المواصلات',    emoji:'🚌', color:'#5c6bc0' },
+  { id:'game',    label:'العب معايا',     emoji:'🎮', color:'#ab47bc', wide:true },
+  { id:'connect', label:'توصيل',          emoji:'🧩', color:'#00897b', wide:true, clip:'say-yalla' }
 ];
 
 /* one bundled clip per item, matching the files in audio/ */
@@ -91,7 +147,11 @@ NUMBERS.forEach(function (it, i) {
 });
 COLORS.forEach(function (it, i) { it.clip = 'color-' + pad2(i + 1); });
 SHAPES.forEach(function (it, i) { it.clip = 'shape-' + pad2(i + 1); });
-SECTIONS.forEach(function (s) { s.clip = 'sec-' + s.id; });
+ANIMALS.forEach(function (it, i) { it.clip = 'animal-' + pad2(i + 1); });
+FRUITS.forEach(function (it, i) { it.clip = 'fruit-' + pad2(i + 1); });
+VEGGIES.forEach(function (it, i) { it.clip = 'veg-' + pad2(i + 1); });
+TRANSPORT.forEach(function (it, i) { it.clip = 'trans-' + pad2(i + 1); });
+SECTIONS.forEach(function (s) { if (!s.clip) s.clip = 'sec-' + s.id; });
 
 var STORE_KEY = 'atfal:lastSection';
 
@@ -259,7 +319,8 @@ function renderHome() {
   saveLast('home');
   currentSection = 'home';
   setTitle('براعم');
-  preloadClips(['sec-letters', 'sec-numbers', 'sec-colors', 'sec-shapes', 'sec-game']);
+  preloadClips(['sec-letters', 'sec-numbers', 'sec-colors', 'sec-shapes', 'sec-game',
+                'sec-animals', 'sec-fruits', 'sec-veg', 'sec-transport']);
   soundBtn.hidden = true;
   clear();
   var grid = el('div', 'home-grid');
@@ -521,6 +582,294 @@ function toArabicDigits(n) {
   return String(n).split('').map(function (d) { return map[+d] || d; }).join('');
 }
 
+/* ---------------- أقسام المحتوى الجديدة ---------------- */
+
+var CONTENT = {
+  animals:   { items: ANIMALS,   title:'الحيوانات' },
+  fruits:    { items: FRUITS,    title:'الفاكهة'   },
+  veg:       { items: VEGGIES,   title:'الخضروات'  },
+  transport: { items: TRANSPORT, title:'المواصلات' }
+};
+
+function renderContent(id) {
+  var sec = CONTENT[id];
+  saveLast(id);
+  currentSection = id;
+  setTitle(sec.title);
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip('sec-' + id); };
+  clear();
+  preloadClips(sec.items.map(function (x) { return x.clip; }));
+  var grid = el('div', 'grid');
+  sec.items.forEach(function (item) {
+    var b = el('button', 'card');
+    b.setAttribute('aria-label', item.name);
+    b.innerHTML = '<span class="emoji big">' + item.e + '</span>' +
+                  '<span class="word">' + item.name + '</span>';
+    b.addEventListener('click', function () {
+      tapSound();
+      b.classList.remove('pop');
+      void b.offsetWidth;
+      b.classList.add('pop');
+      playClip(item.clip);
+    });
+    grid.appendChild(b);
+  });
+  view.appendChild(grid);
+}
+
+/* ---------------- توصيل ---------------- */
+
+var MATCH_GAMES = [
+  { id:'letter', label:'وصّل الحرف بالصورة', emoji:'🔤', color:'#00897b' },
+  { id:'animal', label:'وصّل الحيوان باسمه', emoji:'🐾', color:'#8d6e63' }
+];
+
+var matchGame = {
+  kind:'letter',
+  stars:0,
+  sel:null,
+  locked:false,
+  pairs:[],
+  promptClip:'say-yalla'
+};
+
+function letterFor(item) {
+  var ch = item.name.charAt(0);
+  for (var i = 0; i < LETTERS.length; i++) {
+    if (LETTERS[i].l === ch) return LETTERS[i];
+  }
+  return null;
+}
+
+function allItems() { return ANIMALS.concat(FRUITS, VEGGIES, TRANSPORT); }
+
+function renderConnect() {
+  saveLast('connect');
+  currentSection = 'connect';
+  setTitle('توصيل');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip('say-yalla'); };
+  clear();
+  var grid = el('div', 'connect-menu');
+  MATCH_GAMES.forEach(function (g) {
+    var b = el('button', 'tile');
+    b.style.background = g.color;
+    b.setAttribute('aria-label', g.label);
+    b.innerHTML = '<span class="t-emoji">' + g.emoji + '</span>' +
+                  '<span class="t-label">' + g.label + '</span>';
+    b.addEventListener('click', function () {
+      tapSound();
+      renderMatch(g.id);
+    });
+    grid.appendChild(b);
+  });
+  view.appendChild(grid);
+}
+
+function renderMatch(kind) {
+  matchGame.kind = kind;
+  matchGame.stars = 0;
+  matchGame.sel = null;
+  matchGame.locked = false;
+  matchGame.promptClip = 'say-yalla';
+  saveLast('connect');
+  currentSection = 'connect';
+  setTitle(kind === 'letter' ? 'وصّل الحرف بالصورة' : 'وصّل الحيوان باسمه');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip(matchGame.promptClip); };
+  clear();
+  preloadClips(['say-garreb', 'say-bravo', 'say-shater', 'say-tamam', 'say-helw', 'say-batal', 'say-yalla']);
+
+  var head = el('div', 'game-head');
+  var q = el('div', 'question', kind === 'letter' ? 'دوس على الحرف، وبعدين الصورة' : 'دوس على الصورة، وبعدين الاسم');
+  q.id = 'question';
+  var stars = el('div', 'stars', '⭐ ٠');
+  stars.id = 'stars';
+  head.appendChild(q);
+  head.appendChild(stars);
+  view.appendChild(head);
+
+  var board = el('div', 'match-board');
+  board.id = 'matchBoard';
+  view.appendChild(board);
+
+  var praise = el('div', 'praise', '');
+  praise.id = 'praise';
+  view.appendChild(praise);
+
+  playClip('say-yalla');
+  setTimeout(newMatchBoard, 900);
+}
+
+function pickLetterPairs() {
+  var pool = [];
+  allItems().forEach(function (it) {
+    var L = letterFor(it);
+    if (L) pool.push({ item: it, letter: L });
+  });
+  pool = shuffle(pool);
+  var out = [], used = {};
+  for (var i = 0; i < pool.length && out.length < 3; i++) {
+    var k = pool[i].letter.l;
+    if (used[k]) continue;
+    used[k] = true;
+    out.push({ item: pool[i].item, letter: pool[i].letter, done: false });
+  }
+  return out;
+}
+
+function newMatchBoard() {
+  matchGame.locked = false;
+  matchGame.sel = null;
+  var board = document.getElementById('matchBoard');
+  if (!board) return;
+  var praise = document.getElementById('praise');
+  if (praise) praise.textContent = '';
+  board.classList.remove('done');
+  board.innerHTML = '';
+
+  if (matchGame.kind === 'letter') {
+    matchGame.pairs = pickLetterPairs();
+  } else {
+    matchGame.pairs = shuffle(ANIMALS).slice(0, 3).map(function (a) {
+      return { item: a, done: false };
+    });
+  }
+
+  var colA = el('div', 'match-col');
+  var colB = el('div', 'match-col');
+  var i;
+  for (i = 0; i < matchGame.pairs.length; i++) colA.appendChild(matchCard(matchGame.pairs[i], 'a'));
+  var order = shuffle(matchGame.pairs);
+  for (i = 0; i < order.length; i++) colB.appendChild(matchCard(order[i], 'b'));
+  board.appendChild(colA);
+  board.appendChild(colB);
+
+  preloadClips(matchGame.pairs.map(function (p) { return p.item.clip; }));
+}
+
+function matchCard(pair, side) {
+  var b = el('button', 'match-card');
+  b.setAttribute('data-key', pair.item.name);
+  b.setAttribute('data-side', side);
+
+  if (matchGame.kind === 'letter') {
+    if (side === 'a') {
+      b.className += ' is-glyph';
+      b.innerHTML = '<span class="m-glyph">' + pair.letter.l + '</span>';
+      b.setAttribute('aria-label', 'حرف ' + pair.letter.name);
+    } else {
+      b.className += ' is-pic';
+      b.innerHTML = '<span class="m-emoji">' + pair.item.e + '</span>' +
+                    '<span class="m-word">' + pair.item.name + '</span>';
+      b.setAttribute('aria-label', pair.item.name);
+    }
+  } else {
+    if (side === 'a') {
+      b.className += ' is-pic';
+      b.innerHTML = '<span class="m-emoji">' + pair.item.e + '</span>';
+      b.setAttribute('aria-label', pair.item.name);
+    } else {
+      b.className += ' is-name';
+      b.innerHTML = '<span class="m-word big">' + pair.item.name + '</span>';
+      b.setAttribute('aria-label', pair.item.name);
+    }
+  }
+
+  b.addEventListener('click', function () { tapMatchCard(b, side); });
+  return b;
+}
+
+function pairByKey(key) {
+  for (var i = 0; i < matchGame.pairs.length; i++) {
+    if (matchGame.pairs[i].item.name === key) return matchGame.pairs[i];
+  }
+  return null;
+}
+
+function shakeCard(b) {
+  if (!b) return;
+  b.className = b.className.replace(' wrong', '') + ' wrong';
+  void b.offsetWidth;
+  setTimeout(function () { b.className = b.className.replace(' wrong', ''); }, 520);
+}
+
+function tapMatchCard(btn, side) {
+  if (matchGame.locked) return;
+  if (btn.className.indexOf('locked') !== -1) return;
+
+  if (side === 'a') {
+    if (matchGame.sel === btn) {
+      btn.className = btn.className.replace(' selected', '');
+      matchGame.sel = null;
+      return;
+    }
+    if (matchGame.sel) matchGame.sel.className = matchGame.sel.className.replace(' selected', '');
+    matchGame.sel = btn;
+    btn.className += ' selected';
+    tapSound();
+    return;
+  }
+
+  var key = btn.getAttribute('data-key');
+  var pair = pairByKey(key);
+
+  /* لسه مختارش حرف ولا صورة: نسمّع الاسم بدل ما نعاقب */
+  if (!matchGame.sel) {
+    tapSound();
+    if (pair) playClip(pair.item.clip);
+    return;
+  }
+
+  if (matchGame.sel.getAttribute('data-key') === key) {
+    var selBtn = matchGame.sel;
+    selBtn.className = selBtn.className.replace(' selected', '') + ' locked';
+    btn.className += ' locked';
+    matchGame.sel = null;
+    if (pair) pair.done = true;
+
+    matchGame.stars++;
+    var starEl = document.getElementById('stars');
+    if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(matchGame.stars);
+
+    happySound();
+    if (matchGame.kind === 'letter' && pair && pair.letter) playClip(pair.letter.clip);
+    else if (pair) playClip(pair.item.clip);
+
+    checkBoardDone();
+  } else {
+    var wrongBtn = matchGame.sel;
+    matchGame.sel = null;
+    shakeCard(btn);
+    shakeCard(wrongBtn);
+    var praise = document.getElementById('praise');
+    if (praise) praise.textContent = 'جرّب تاني 🙂';
+    softWrongSound();
+    playClip('say-garreb');
+    matchGame.locked = true;
+    setTimeout(function () {
+      matchGame.locked = false;
+      if (wrongBtn) wrongBtn.className = wrongBtn.className.replace(' selected', '');
+    }, 620);
+  }
+}
+
+function checkBoardDone() {
+  for (var i = 0; i < matchGame.pairs.length; i++) {
+    if (!matchGame.pairs[i].done) return;
+  }
+  matchGame.locked = true;
+  var board = document.getElementById('matchBoard');
+  if (board) board.className += ' done';
+  var praise = document.getElementById('praise');
+  var pi = randomInt(PRAISE.length);
+  if (praise) praise.textContent = PRAISE[pi] + ' خلّصت اللوحة 🎉';
+  happySound();
+  playClip(PRAISE_CLIPS[pi]);
+  setTimeout(newMatchBoard, 2300);
+}
+
 /* ---------------- routing ---------------- */
 
 function openSection(id) {
@@ -534,6 +883,8 @@ function openSection(id) {
   else if (id === 'colors') renderColors();
   else if (id === 'shapes') renderShapes();
   else if (id === 'game') renderGame();
+  else if (id === 'connect') renderConnect();
+  else if (CONTENT[id]) renderContent(id);
   else renderHome();
 }
 

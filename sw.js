@@ -1,5 +1,5 @@
 /* براعم - offline cache */
-var CACHE = 'baraem-atfal-v4';
+var CACHE = 'baraem-atfal-v5';
 
 var CORE = [
   './',
@@ -14,6 +14,18 @@ var CORE = [
 
 /* كل مقاطع الصوت المدمجة: تتخزن مع التطبيق عشان يشتغل من غير نت */
 var AUDIO = [
+  './audio/animal-01.mp3',
+  './audio/animal-02.mp3',
+  './audio/animal-03.mp3',
+  './audio/animal-04.mp3',
+  './audio/animal-05.mp3',
+  './audio/animal-06.mp3',
+  './audio/animal-07.mp3',
+  './audio/animal-08.mp3',
+  './audio/animal-09.mp3',
+  './audio/animal-10.mp3',
+  './audio/animal-11.mp3',
+  './audio/animal-12.mp3',
   './audio/color-01.mp3',
   './audio/color-02.mp3',
   './audio/color-03.mp3',
@@ -24,6 +36,16 @@ var AUDIO = [
   './audio/color-08.mp3',
   './audio/color-09.mp3',
   './audio/color-10.mp3',
+  './audio/fruit-01.mp3',
+  './audio/fruit-02.mp3',
+  './audio/fruit-03.mp3',
+  './audio/fruit-04.mp3',
+  './audio/fruit-05.mp3',
+  './audio/fruit-06.mp3',
+  './audio/fruit-07.mp3',
+  './audio/fruit-08.mp3',
+  './audio/fruit-09.mp3',
+  './audio/fruit-10.mp3',
   './audio/letter-01.mp3',
   './audio/letter-02.mp3',
   './audio/letter-03.mp3',
@@ -107,17 +129,37 @@ var AUDIO = [
   './audio/say-shater.mp3',
   './audio/say-tamam.mp3',
   './audio/say-yalla.mp3',
+  './audio/sec-animals.mp3',
   './audio/sec-colors.mp3',
+  './audio/sec-fruits.mp3',
   './audio/sec-game.mp3',
   './audio/sec-letters.mp3',
   './audio/sec-numbers.mp3',
   './audio/sec-shapes.mp3',
+  './audio/sec-transport.mp3',
+  './audio/sec-veg.mp3',
   './audio/shape-01.mp3',
   './audio/shape-02.mp3',
   './audio/shape-03.mp3',
   './audio/shape-04.mp3',
   './audio/shape-05.mp3',
-  './audio/shape-06.mp3'
+  './audio/shape-06.mp3',
+  './audio/trans-01.mp3',
+  './audio/trans-02.mp3',
+  './audio/trans-03.mp3',
+  './audio/trans-04.mp3',
+  './audio/trans-05.mp3',
+  './audio/trans-06.mp3',
+  './audio/trans-07.mp3',
+  './audio/trans-08.mp3',
+  './audio/veg-01.mp3',
+  './audio/veg-02.mp3',
+  './audio/veg-03.mp3',
+  './audio/veg-04.mp3',
+  './audio/veg-05.mp3',
+  './audio/veg-06.mp3',
+  './audio/veg-07.mp3',
+  './audio/veg-08.mp3'
 ];
 
 self.addEventListener('install', function (e) {

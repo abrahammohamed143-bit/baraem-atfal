@@ -122,6 +122,7 @@ var TRANSPORT = [
 ];
 
 var SECTIONS = [
+  { id:'homework', label:'واجبي',         emoji:'📚', color:'#ef6c00', wide:true },
   { id:'letters', label:'الحروف العربية', emoji:'🔤', color:'#ef5350' },
   { id:'numbers', label:'الأرقام',        emoji:'🔢', color:'#42a5f5' },
   { id:'colors',  label:'الألوان',        emoji:'🎨', color:'#ffa726' },
@@ -320,15 +321,18 @@ function renderHome() {
   currentSection = 'home';
   setTitle('براعم');
   preloadClips(['sec-letters', 'sec-numbers', 'sec-colors', 'sec-shapes', 'sec-game',
-                'sec-animals', 'sec-fruits', 'sec-veg', 'sec-transport']);
+                'sec-animals', 'sec-fruits', 'sec-veg', 'sec-transport', 'sec-homework']);
   soundBtn.hidden = true;
   clear();
   var grid = el('div', 'home-grid');
+  var hwDone = hwTodayRecord();
   SECTIONS.forEach(function (s) {
-    var b = el('button', 'tile' + (s.wide ? ' wide' : ''));
+    var b = el('button', 'tile' + (s.wide ? ' wide' : '') + (s.id === 'homework' ? ' hw-tile' : ''));
     b.style.background = s.color;
     b.setAttribute('aria-label', s.label);
-    b.innerHTML = '<span class="t-emoji">' + s.emoji + '</span><span class="t-label">' + s.label + '</span>';
+    var mark = (s.id === 'homework' && hwDone && hwDone.done)
+      ? '<span class="t-check" aria-label="خلصت واجب النهاردة">✓</span>' : '';
+    b.innerHTML = mark + '<span class="t-emoji">' + s.emoji + '</span><span class="t-label">' + s.label + '</span>';
     b.addEventListener('click', function () {
       tapSound();
       playClip(s.clip);
@@ -580,6 +584,346 @@ function answer(btn, id) {
 function toArabicDigits(n) {
   var map = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   return String(n).split('').map(function (d) { return map[+d] || d; }).join('');
+}
+
+/* ---------------- واجبي (homework) ---------------- */
+
+var HW_KEY   = 'atfal:hw';     /* { 'YYYY-MM-DD': { done, answered, stars } } */
+var HW_COUNT = 5;
+var HW_KINDS = ['letter', 'number', 'color', 'shape', 'item'];
+
+var AR_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+function hwDateKey(d) {
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+function hwArabicDate(d) {
+  return toArabicDigits(d.getDate()) + ' ' + AR_MONTHS[d.getMonth()] + ' ' + toArabicDigits(d.getFullYear());
+}
+
+function hwHash(s) {
+  var h = 2166136261;
+  for (var i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/* عشوائية ثابتة: نفس البذرة = نفس المجموعة */
+function hwRng(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    var t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hwPick(rnd, arr) { return arr[Math.floor(rnd() * arr.length)]; }
+
+function hwPickMany(rnd, arr, n) {
+  var a = arr.slice(), out = [];
+  while (out.length < n && a.length) out.push(a.splice(Math.floor(rnd() * a.length), 1)[0]);
+  return out;
+}
+
+function hwShuffle(rnd, arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(rnd() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function hwChoices(rnd, right, others) {
+  var list = [right].concat(others);
+  return hwShuffle(rnd, list);
+}
+
+/* مجموعة اليوم: حرف + رقم + لون + شكل + حيوان/فاكهة/خضار/مواصلات،
+   بنفس الترتيب والنفس الأسئلة طول اليوم، وبتتغير أول ما اليوم يتغير */
+function hwSetFor(key) {
+  var rnd = hwRng(hwHash('baraem-hw|' + key));
+  var kinds = hwShuffle(rnd, HW_KINDS);
+  var out = [];
+
+  kinds.forEach(function (kind) {
+    if (kind === 'letter') {
+      var t = hwPick(rnd, LETTERS);
+      var others = hwPickMany(rnd, LETTERS.filter(function (x) { return x.l !== t.l; }), 2);
+      out.push({
+        kind: 'letter',
+        prompt: 'فين حرف ' + t.name + '؟',
+        clips: [t.qclip],
+        targetKey: t.l,
+        choices: hwChoices(rnd,
+          { key: t.l, html: t.l, label: 'حرف ' + t.name },
+          others.map(function (x) { return { key: x.l, html: x.l, label: 'حرف ' + x.name }; }))
+      });
+    } else if (kind === 'number') {
+      var n = hwPick(rnd, NUMBERS);
+      var othersN = hwPickMany(rnd, NUMBERS.filter(function (x) { return x.n !== n.n; }), 2);
+      out.push({
+        kind: 'number',
+        prompt: 'فين رقم ' + n.name + '؟',
+        clips: [n.qclip],
+        targetKey: String(n.n),
+        choices: hwChoices(rnd,
+          { key: String(n.n), html: n.d, label: 'رقم ' + n.name },
+          othersN.map(function (x) { return { key: String(x.n), html: x.d, label: 'رقم ' + x.name }; }))
+      });
+    } else if (kind === 'color') {
+      var c = hwPick(rnd, COLORS);
+      var othersC = hwPickMany(rnd, COLORS.filter(function (x) { return x.name !== c.name; }), 2);
+      out.push({
+        kind: 'color',
+        prompt: 'فين اللون ' + c.name + '؟',
+        clips: [c.clip],
+        targetKey: c.name,
+        choices: hwChoices(rnd,
+          { key: c.name, html: '<span class="swatch" style="background:' + c.hex + '"></span>', label: c.name },
+          othersC.map(function (x) {
+            return { key: x.name, html: '<span class="swatch" style="background:' + x.hex + '"></span>', label: x.name };
+          }))
+      });
+    } else if (kind === 'shape') {
+      var s = hwPick(rnd, SHAPES);
+      var othersS = hwPickMany(rnd, SHAPES.filter(function (x) { return x.name !== s.name; }), 2);
+      out.push({
+        kind: 'shape',
+        prompt: 'فين ' + s.name + '؟',
+        clips: [s.clip],
+        targetKey: s.name,
+        choices: hwChoices(rnd,
+          { key: s.name, html: '<span class="shape" style="color:' + s.color + '">' + s.svg + '</span>', label: s.name },
+          othersS.map(function (x) {
+            return { key: x.name, html: '<span class="shape" style="color:' + x.color + '">' + x.svg + '</span>', label: x.name };
+          }))
+      });
+    } else {
+      var pools = [ANIMALS, FRUITS, VEGGIES, TRANSPORT];
+      var pool = hwPick(rnd, pools);
+      var it = hwPick(rnd, pool);
+      var othersI = hwPickMany(rnd, pool.filter(function (x) { return x.name !== it.name; }), 2);
+      out.push({
+        kind: 'item',
+        prompt: 'فين ' + it.name + '؟',
+        clips: [it.clip],
+        targetKey: it.name,
+        choices: hwChoices(rnd,
+          { key: it.name, html: it.e, label: it.name },
+          othersI.map(function (x) { return { key: x.name, html: x.e, label: x.name }; }))
+      });
+    }
+  });
+
+  return out;
+}
+
+/* نتيجة كل يوم في localStorage: تعدي غلق التطبيق */
+function hwStore() {
+  try { return JSON.parse(localStorage.getItem(HW_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function hwRecord(key) {
+  var all = hwStore();
+  return all[key] || null;
+}
+
+function hwSave(key, rec) {
+  var all = hwStore();
+  all[key] = rec;
+  var keys = Object.keys(all).sort();
+  while (keys.length > 10) { delete all[keys.shift()]; }
+  try { localStorage.setItem(HW_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
+function hwTodayRecord() { return hwRecord(hwDateKey(new Date())); }
+
+var hw = { key:'', set:[], idx:0, stars:0, answered:0, locked:false, fun:false };
+
+function renderHomework(playAgain) {
+  var key = hwDateKey(new Date());
+  var rec = hwRecord(key);
+
+  saveLast('homework');
+  currentSection = 'homework';
+  setTitle('واجبي');
+  soundBtn.hidden = false;
+
+  hw.key = key;
+  hw.set = hwSetFor(key);
+  hw.fun = !!playAgain;
+  hw.idx = 0;
+  hw.stars = 0;
+  hw.answered = 0;
+  hw.locked = false;
+
+  var load = ['say-hw-start', 'say-hw-next', 'say-hw-done', 'say-garreb'].concat(PRAISE_CLIPS);
+  hw.set.forEach(function (q) { load = load.concat(q.clips); });
+  preloadClips(load);
+
+  if (rec && rec.done && !playAgain) {
+    playClip('say-hw-done');
+    renderHomeworkDone(rec);
+    return;
+  }
+
+  /* لو الطفل قفل التطبيق في النص، نكمّل من نفس السؤال */
+  if (rec && !playAgain && rec.answered > 0 && rec.answered < HW_COUNT) {
+    hw.idx = rec.answered;
+    hw.stars = rec.stars || rec.answered;
+    hw.answered = rec.answered;
+  }
+
+  soundBtn.onclick = function () { playClip('sec-homework'); };
+  clear();
+
+  var head = el('div', 'game-head');
+  var q = el('div', 'question', '');
+  q.id = 'question';
+  var stars = el('div', 'stars', '⭐ ٠');
+  stars.id = 'stars';
+  head.appendChild(q);
+  head.appendChild(stars);
+  view.appendChild(head);
+
+  var grid = el('div', 'game-grid');
+  grid.id = 'hwGrid';
+  view.appendChild(grid);
+
+  var praise = el('div', 'praise', '');
+  praise.id = 'praise';
+  view.appendChild(praise);
+
+  hwShowQuestion(['sec-homework']);
+}
+
+function hwShowQuestion(introClips) {
+  var q = hw.set[hw.idx];
+  if (!q) { hwFinish(); return; }
+  hw.locked = false;
+
+  var praise = document.getElementById('praise');
+  if (praise) praise.textContent = '';
+
+  var starEl = document.getElementById('stars');
+  if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(hw.stars);
+
+  var qEl = document.getElementById('question');
+  if (qEl) {
+    qEl.innerHTML = '<span class="q-text">' + q.prompt + '</span>' +
+                    '<span class="q-step">' + toArabicDigits(hw.idx + 1) + ' من ' + toArabicDigits(HW_COUNT) + '</span>';
+  }
+
+  var grid = document.getElementById('hwGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  q.choices.forEach(function (c) {
+    var b = el('button', 'game-card', c.html);
+    b.setAttribute('data-key', c.key);
+    b.setAttribute('aria-label', c.label);
+    b.addEventListener('click', function () { hwAnswer(b, c, q); });
+    grid.appendChild(b);
+  });
+
+  preloadClips(q.clips);
+  var seq = (introClips || []).concat(q.clips);
+  setTimeout(function () {
+    if (currentSection === 'homework') playSequence(seq);
+  }, 220);
+}
+
+function hwAnswer(btn, choice, q) {
+  if (hw.locked) return;
+  var praise = document.getElementById('praise');
+
+  if (choice.key === q.targetKey) {
+    hw.locked = true;
+    btn.classList.add('correct');
+    hw.stars++;
+    hw.answered = hw.idx + 1;
+
+    var starEl = document.getElementById('stars');
+    if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(hw.stars);
+
+    var pi = randomInt(PRAISE.length);
+    if (praise) praise.textContent = PRAISE[pi];
+    happySound();
+    playClip(PRAISE_CLIPS[pi]);
+
+    var last = hw.idx >= HW_COUNT - 1;
+    if (!hw.fun && !last) {
+      hwSave(hw.key, { done: false, answered: hw.answered, stars: hw.stars });
+    }
+
+    setTimeout(function () {
+      if (currentSection !== 'homework') return;
+      if (last) { hwFinish(); return; }
+      hw.idx++;
+      hwShowQuestion(['say-hw-next']);
+    }, 1900);
+  } else {
+    btn.classList.remove('wrong');
+    void btn.offsetWidth;
+    btn.classList.add('wrong');
+    setTimeout(function () { btn.classList.remove('wrong'); }, 600);
+    softWrongSound();
+    if (praise) praise.textContent = 'جرّب تاني 🙂';
+    playClip('say-garreb');
+  }
+}
+
+function hwFinish() {
+  var rec;
+  if (hw.fun) {
+    /* اللعب التاني للتسلية بس: مش بيغيّر نتيجة النهاردة */
+    rec = hwRecord(hw.key) || { done: true, answered: HW_COUNT, stars: hw.stars };
+  } else {
+    rec = { done: true, answered: hw.answered, stars: hw.stars };
+    hwSave(hw.key, rec);
+  }
+  happySound();
+  playClip('say-hw-done');
+  renderHomeworkDone(rec);
+}
+
+function renderHomeworkDone(rec) {
+  currentSection = 'homework';
+  saveLast('homework');
+  setTitle('واجبي');
+  soundBtn.hidden = false;
+  soundBtn.onclick = function () { playClip('say-hw-done'); };
+  clear();
+
+  var box = el('div', 'hw-done');
+  box.innerHTML =
+    '<div class="hw-big">🎉</div>' +
+    '<div class="hw-done-title">برافو! خلّصت واجبك النهاردة 🎉</div>' +
+    '<div class="hw-done-stars">⭐ ' + toArabicDigits(rec.stars) + ' من ' + toArabicDigits(HW_COUNT) + '</div>';
+
+  var again = el('button', 'tile hw-again');
+  again.setAttribute('aria-label', 'العب تاني');
+  again.innerHTML = '<span class="t-emoji">🔁</span><span class="t-label">العب تاني</span>';
+  again.addEventListener('click', function () {
+    tapSound();
+    renderHomework(true);
+  });
+  box.appendChild(again);
+
+  var parent = el('div', 'hw-parent');
+  parent.id = 'hwParent';
+  parent.innerHTML = 'النهاردة ' + hwArabicDate(new Date()) +
+    '<br>جاوبت ' + toArabicDigits(rec.answered) + ' من ' + toArabicDigits(HW_COUNT) +
+    ' · نجومك ⭐ ' + toArabicDigits(rec.stars);
+  box.appendChild(parent);
+
+  view.appendChild(box);
 }
 
 /* ---------------- أقسام المحتوى الجديدة ---------------- */
@@ -884,6 +1228,7 @@ function openSection(id) {
   else if (id === 'shapes') renderShapes();
   else if (id === 'game') renderGame();
   else if (id === 'connect') renderConnect();
+  else if (id === 'homework') renderHomework();
   else if (CONTENT[id]) renderContent(id);
   else renderHome();
 }

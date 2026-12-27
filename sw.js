@@ -1,5 +1,5 @@
 /* براعم - offline cache */
-var CACHE = 'baraem-atfal-v5';
+var CACHE = 'baraem-atfal-v6';
 
 var CORE = [
   './',
@@ -125,6 +125,9 @@ var AUDIO = [
   './audio/say-batal.mp3',
   './audio/say-bravo.mp3',
   './audio/say-garreb.mp3',
+  './audio/say-hw-done.mp3',
+  './audio/say-hw-next.mp3',
+  './audio/say-hw-start.mp3',
   './audio/say-helw.mp3',
   './audio/say-shater.mp3',
   './audio/say-tamam.mp3',
@@ -133,6 +136,7 @@ var AUDIO = [
   './audio/sec-colors.mp3',
   './audio/sec-fruits.mp3',
   './audio/sec-game.mp3',
+  './audio/sec-homework.mp3',
   './audio/sec-letters.mp3',
   './audio/sec-numbers.mp3',
   './audio/sec-shapes.mp3',

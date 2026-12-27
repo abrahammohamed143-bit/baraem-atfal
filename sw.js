@@ -1,11 +1,11 @@
 /* براعم - offline cache */
-var CACHE = 'baraem-atfal-v10';
+var CACHE = 'baraem-atfal-v11';
 
 var CORE = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
+  './app.js?v=11',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

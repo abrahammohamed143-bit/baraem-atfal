@@ -351,6 +351,11 @@ function renderHome() {
     b.innerHTML = mark + '<span class="t-emoji">' + s.emoji + '</span><span class="t-label">' + s.label + '</span>';
     b.addEventListener('click', function () {
       tapSound();
+      if (s.id === 'videos') {
+        openSection(s.id);
+        playClip(s.clip);
+        return;
+      }
       playClip(s.clip);
       openSection(s.id);
     });

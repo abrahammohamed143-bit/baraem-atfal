@@ -109,19 +109,17 @@ body{
   background:#fff;border:3px solid #ffe082;border-radius:999px;
   padding:8px 10px;min-width:74px;text-align:center;flex:0 0 auto;
 }
-.game-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 
 /* ---------- واجبي ---------- */
 .question .q-text{display:block}
 .question .q-step{display:block;margin-top:6px;font-size:clamp(14px,3.9vw,18px);color:#7e57c2}
 .game-card .swatch{
-  width:clamp(96px,28vw,150px);height:clamp(96px,28vw,150px);border-radius:50%;
+  width:clamp(88px,25vw,140px);height:clamp(88px,25vw,140px);border-radius:50%;
   border:4px solid rgba(0,0,0,.12);box-shadow:inset 0 -6px 0 rgba(0,0,0,.12);
 }
-.game-card .shape{width:clamp(92px,27vw,146px);height:clamp(92px,27vw,146px)}
+.game-card .shape{width:clamp(84px,24vw,134px);height:clamp(84px,24vw,134px)}
 .game-card .shape svg{width:100%;height:100%;display:block}
-
-#hwGrid .game-card{min-height:46vh}
 
 .hw-done{
   display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -146,7 +144,7 @@ body{
   background:#fff;border:2px dashed #ffcc80;border-radius:20px;
 }
 .game-card{
-  min-height:36vh;display:flex;align-items:center;justify-content:center;
+  min-width:0;min-height:36vh;display:flex;align-items:center;justify-content:center;
   background:#fff;border:4px solid #b39ddb;border-radius:30px;
   box-shadow:0 8px 0 rgba(0,0,0,.14);cursor:pointer;font-family:inherit;
   font-size:clamp(52px,17vw,100px);color:#311b92;line-height:1;
@@ -208,7 +206,7 @@ body{
   .tile{padding:18px 10px;gap:8px}
   .tile .t-emoji{font-size:clamp(46px,7vw,72px)}
   .tile .t-label{font-size:clamp(20px,2.2vw,26px)}
-  .game-grid{grid-template-columns:repeat(3,1fr)}
+  .game-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .game-card{min-height:34vh}
   .connect-menu{grid-template-columns:1fr 1fr}
   .connect-menu .tile{min-height:30vh}

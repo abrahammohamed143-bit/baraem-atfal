@@ -46,7 +46,7 @@ body{
 }
 .tile{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
-  min-height:34vh;padding:14px 8px;
+  min-height:30vh;padding:14px 8px;
   border:none;border-radius:32px;color:#fff;
   box-shadow:0 8px 0 rgba(0,0,0,.18), inset 0 -6px 0 rgba(0,0,0,.08);
   cursor:pointer;font-family:inherit;
@@ -54,7 +54,7 @@ body{
 .tile:active{transform:translateY(4px);box-shadow:0 4px 0 rgba(0,0,0,.18)}
 .tile .t-emoji{font-size:clamp(52px,17vw,92px);line-height:1;filter:drop-shadow(0 3px 2px rgba(0,0,0,.15))}
 .tile .t-label{font-size:clamp(20px,5.6vw,30px);text-shadow:0 2px 4px rgba(0,0,0,.25)}
-.tile.wide{grid-column:1 / -1;min-height:22vh}
+.tile.wide{grid-column:1 / -1;min-height:20vh}
 
 /* ---------- cards ---------- */
 .grid{

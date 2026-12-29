@@ -1,0 +1,49 @@
+name: Import source archive 5
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the source archive
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip 'https://github.com/abrahammohamed143-bit/baraem-atfal/releases/download/src-import-3/baraem-src-6b.zip'
+          ls -l /tmp/src.zip
+          unzip -tq /tmp/src.zip | tail -1
+
+      - name: Unpack and commit
+        run: |
+          set -e
+          unzip -o /tmp/src.zip -x '.github/*' -d .
+          git config user.name "Baraem Build"
+          git config user.email "abrahammohamed143@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "استيراد كود النسخة 6: قسم الدين والقرآن (المنشاوي) والفيديوهات وقسم «صوري»"
+            git push
+          fi
+
+      - name: Deploy the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Remove the temporary source releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in src-import-3 src-import-2 src-import-1; do
+            gh release delete "$t" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          done

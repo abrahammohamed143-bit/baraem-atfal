@@ -136,6 +136,8 @@ var VIDEOS = [
 
 var SECTIONS = [
   { id:'homework', label:'واجبي',         emoji:'📚', color:'#ef6c00', wide:true },
+  { id:'deen',    label:'دين',            svg:'crescent', color:'#00897b', clip:'say-yalla' },
+  { id:'photos',  label:'صوري',           svg:'photo', color:'#8e24aa', wide:true, clip:'say-yalla' },
   { id:'letters', label:'الحروف العربية', emoji:'🔤', color:'#ef5350' },
   { id:'numbers', label:'الأرقام',        emoji:'🔢', color:'#42a5f5' },
   { id:'colors',  label:'الألوان',        emoji:'🎨', color:'#ffa726' },
@@ -255,7 +257,10 @@ function stopClips(keep) {
   }
 }
 
-function stopAudio() { stopClips(null); }
+function stopAudio() {
+  stopClips(null);
+  if (typeof QURAN !== 'undefined' && QURAN && QURAN.audio) quranStop();
+}
 
 /* plays a clip, or a list of clips back to back, one at a time.
    Anything already playing stops first, and a missing file just stays silent. */
@@ -348,7 +353,10 @@ function renderHome() {
     b.setAttribute('aria-label', s.label);
     var mark = (s.id === 'homework' && hwDone && hwDone.done)
       ? '<span class="t-check" aria-label="خلصت واجب النهاردة">✓</span>' : '';
-    b.innerHTML = mark + '<span class="t-emoji">' + s.emoji + '</span><span class="t-label">' + s.label + '</span>';
+    var tileIcon = s.svg
+      ? '<span class="t-svg">' + (DEEN_ICONS[s.svg] || '') + '</span>'
+      : '<span class="t-emoji">' + s.emoji + '</span>';
+    b.innerHTML = mark + tileIcon + '<span class="t-label">' + s.label + '</span>';
     b.addEventListener('click', function () {
       tapSound();
       if (s.id === 'videos') {
@@ -874,8 +882,8 @@ function hwAnswer(btn, choice, q) {
     var starEl = document.getElementById('stars');
     if (starEl) starEl.textContent = '⭐ ' + toArabicDigits(hw.stars);
 
-    var pi = randomInt(PRAISE.length);
-    if (praise) praise.textContent = PRAISE[pi];
+    var pi = randomInt(PHOTO_PRAISE.length);
+    if (praise) praise.textContent = PHOTO_PRAISE[pi];
     happySound();
     playClip(PRAISE_CLIPS[pi]);
 
@@ -1708,7 +1716,28 @@ function videoThumb(id) { return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jp
 
 function videoEmbed(id) {
   return 'https://www.youtube-nocookie.com/embed/' + id +
-         '?rel=0&modestbranding=1&playsinline=1';
+         '?rel=0&modestbranding=1&playsinline=1&enablejsapi=1';
+}
+
+/* لو التضمين مقفول أو الفيديو مش متاح: بنورّي زرار «افتح في يوتيوب» بوضوح */
+function showVideoBlocked() {
+  if (!videoLayer) return;
+  var box = videoLayer.querySelector('.video-blocked');
+  if (box) box.hidden = false;
+}
+
+/* على أندرويد بنفتح تطبيق يوتيوب نفسه من خلال الغلاف، وفي المتصفح بنمشي على اللينك عادي */
+function openOnYouTube(id) {
+  if (window.BaraemApp && window.BaraemApp.openYouTube) {
+    try { window.BaraemApp.openYouTube(id); return; } catch (e) {}
+  }
+  var a = document.createElement('a');
+  a.href = 'https://www.youtube.com/watch?v=' + id;
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 var videoLayer = null;
@@ -1754,9 +1783,30 @@ function openVideo(v) {
 
   layer.appendChild(bar);
   layer.appendChild(frameBox);
+  layer.appendChild(el('div', 'video-blocked',
+    'الفيديو مش بيفتح جوه التطبيق. دوس «افتح في يوتيوب» تحت عشان تشوفه في تطبيق يوتيوب.'));
+  var blockedBox = layer.querySelector('.video-blocked');
+  blockedBox.hidden = true;
+
+  var foot = el('div', 'video-foot');
+  var yt = el('button', 'video-yt');
+  yt.setAttribute('aria-label', 'افتح الفيديو في يوتيوب');
+  yt.innerHTML = deenIconSvg('open') + '<span class="vyt-label">افتح في يوتيوب</span>';
+  yt.addEventListener('click', function () { tapSound(); openOnYouTube(v.id); });
+  foot.appendChild(yt);
+  layer.appendChild(foot);
+
   document.body.appendChild(layer);
   document.body.classList.add('video-open');
   videoLayer = layer;
+
+  /* لو الإطار مش حمل خالص في ١٠ ثواني، نطلّع الزرار بوضوح */
+  var loaded = false;
+  frame.addEventListener('load', function () { loaded = true; });
+  setTimeout(function () {
+    if (videoLayer !== layer) return;
+    if (!loaded) showVideoBlocked();
+  }, 10000);
 }
 
 function videosOfflineBox() {
@@ -1819,6 +1869,15 @@ function renderVideos() {
 window.addEventListener('online', function () {
   if (currentSection === 'videos') renderVideos();
 });
+/* يوتيوب بيبلّغ إن الفيديو مش هيتشغّل جوه التطبيق (منع التضمين أو الفيديو مش متاح) */
+window.addEventListener('message', function (e) {
+  if (!videoLayer) return;
+  if (typeof e.origin !== 'string' || e.origin.indexOf('youtube') === -1) return;
+  var d = e.data, s = '';
+  try { s = typeof d === 'string' ? d : JSON.stringify(d); } catch (err) { s = ''; }
+  if (s && s.indexOf('onError') !== -1) showVideoBlocked();
+});
+
 window.addEventListener('offline', function () {
   if (currentSection === 'videos') renderVideos();
 });
@@ -1826,6 +1885,1395 @@ window.addEventListener('offline', function () {
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') closeVideo();
 });
+
+/* ---------------- دين ---------------- */
+var DEEN_BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+var DEEN_NOTE = "كل آية ودعاء هنا مكتوب بنصه من المصدر، والمصدر مكتوب تحت كل حاجة. واللي محتاج تفصيل أو فيه كلام بين العلماء مكتوب عليه: تحتاج مراجعة شيخ.";
+
+/* السور: النص من المصحف العثماني (مصحف المدينة)، والتلاوة بصوت مشاري العفاسي */
+var DEEN_SURAHS = [
+  { n: 1, name: "الفاتحة", ayahs: ["بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ", "ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", "مَٰلِكِ يَوْمِ ٱلدِّينِ", "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ", "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ"] },
+  { n: 103, name: "العصر", ayahs: ["وَٱلْعَصْرِ", "إِنَّ ٱلْإِنسَٰنَ لَفِى خُسْرٍ", "إِلَّا ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ وَتَوَاصَوْا۟ بِٱلْحَقِّ وَتَوَاصَوْا۟ بِٱلصَّبْرِ"] },
+  { n: 105, name: "الفيل", ayahs: ["أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَٰبِ ٱلْفِيلِ", "أَلَمْ يَجْعَلْ كَيْدَهُمْ فِى تَضْلِيلٍۢ", "وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ", "تَرْمِيهِم بِحِجَارَةٍۢ مِّن سِجِّيلٍۢ", "فَجَعَلَهُمْ كَعَصْفٍۢ مَّأْكُولٍۭ"] },
+  { n: 106, name: "قريش", ayahs: ["لِإِيلَٰفِ قُرَيْشٍ", "إِۦلَٰفِهِمْ رِحْلَةَ ٱلشِّتَآءِ وَٱلصَّيْفِ", "فَلْيَعْبُدُوا۟ رَبَّ هَٰذَا ٱلْبَيْتِ", "ٱلَّذِىٓ أَطْعَمَهُم مِّن جُوعٍۢ وَءَامَنَهُم مِّنْ خَوْفٍۭ"] },
+  { n: 107, name: "الماعون", ayahs: ["أَرَءَيْتَ ٱلَّذِى يُكَذِّبُ بِٱلدِّينِ", "فَذَٰلِكَ ٱلَّذِى يَدُعُّ ٱلْيَتِيمَ", "وَلَا يَحُضُّ عَلَىٰ طَعَامِ ٱلْمِسْكِينِ", "فَوَيْلٌۭ لِّلْمُصَلِّينَ", "ٱلَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ", "ٱلَّذِينَ هُمْ يُرَآءُونَ", "وَيَمْنَعُونَ ٱلْمَاعُونَ"] },
+  { n: 108, name: "الكوثر", ayahs: ["إِنَّآ أَعْطَيْنَٰكَ ٱلْكَوْثَرَ", "فَصَلِّ لِرَبِّكَ وَٱنْحَرْ", "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ"] },
+  { n: 109, name: "الكافرون", ayahs: ["قُلْ يَٰٓأَيُّهَا ٱلْكَٰفِرُونَ", "لَآ أَعْبُدُ مَا تَعْبُدُونَ", "وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ", "وَلَآ أَنَا۠ عَابِدٌۭ مَّا عَبَدتُّمْ", "وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ", "لَكُمْ دِينُكُمْ وَلِىَ دِينِ"] },
+  { n: 110, name: "النصر", ayahs: ["إِذَا جَآءَ نَصْرُ ٱللَّهِ وَٱلْفَتْحُ", "وَرَأَيْتَ ٱلنَّاسَ يَدْخُلُونَ فِى دِينِ ٱللَّهِ أَفْوَاجًۭا", "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَٱسْتَغْفِرْهُ ۚ إِنَّهُۥ كَانَ تَوَّابًۢا"] },
+  { n: 111, name: "المسد", ayahs: ["تَبَّتْ يَدَآ أَبِى لَهَبٍۢ وَتَبَّ", "مَآ أَغْنَىٰ عَنْهُ مَالُهُۥ وَمَا كَسَبَ", "سَيَصْلَىٰ نَارًۭا ذَاتَ لَهَبٍۢ", "وَٱمْرَأَتُهُۥ حَمَّالَةَ ٱلْحَطَبِ", "فِى جِيدِهَا حَبْلٌۭ مِّن مَّسَدٍۭ"] },
+  { n: 112, name: "الإخلاص", ayahs: ["قُلْ هُوَ ٱللَّهُ أَحَدٌ", "ٱللَّهُ ٱلصَّمَدُ", "لَمْ يَلِدْ وَلَمْ يُولَدْ", "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ"] },
+  { n: 113, name: "الفلق", ayahs: ["قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ", "مِن شَرِّ مَا خَلَقَ", "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ", "وَمِن شَرِّ ٱلنَّفَّٰثَٰتِ فِى ٱلْعُقَدِ", "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ"] },
+  { n: 114, name: "الناس", ayahs: ["قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ", "مَلِكِ ٱلنَّاسِ", "إِلَٰهِ ٱلنَّاسِ", "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ", "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ", "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ"] },
+];
+
+var DEEN_TOPICS = [
+  { id: "wudu", label: "الوضوء", color: "#26a69a", icon: "water" },
+  { id: "salah", label: "الصلاة", color: "#5c6bc0", icon: "mosque" },
+  { id: "videos", label: "فيديوهات", color: "#d81b60", icon: "play" },
+  { id: "pillars", label: "أركان الإسلام", color: "#8d6e63", icon: "pillars" },
+  { id: "surahs", label: "سور قصيرة", color: "#43a047", icon: "book" },
+  { id: "duas", label: "أدعية وأذكار", color: "#fb8c00", icon: "hands" },
+  { id: "adab", label: "آداب إسلامية", color: "#7e57c2", icon: "heart" },
+];
+
+var DEEN_PAGES = {
+  "wudu": [
+    { h: "الوضوء قبل الصلاة", verses: ["يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوٓا۟ إِذَا قُمْتُمْ إِلَى ٱلصَّلَوٰةِ فَٱغْسِلُوا۟ وُجُوهَكُمْ وَأَيْدِيَكُمْ إِلَى ٱلْمَرَافِقِ وَٱمْسَحُوا۟ بِرُءُوسِكُمْ وَأَرْجُلَكُمْ إِلَى ٱلْكَعْبَيْنِ …"], cite: "سورة المائدة ٦ — مصحف المدينة" },
+    { h: "خطوات الوضوء", lines: ["نغسل الكفين ثلاث مرات.", "نتمضمض (ماء في الفم) ونستنشق (ماء في الأنف).", "نغسل الوجه ثلاث مرات.", "نغسل اليدين مع المرافق ثلاث مرات.", "نمسح الرأس بالماء مرة واحدة.", "نغسل الرجلين مع الكعبين ثلاث مرات.", "نقول دعاء بعد الوضوء."], numbered: true, cite: "صحيح البخاري ١٥٩ — وضوء عثمان بن عفان رضي الله عنه" },
+    { h: "دعاء بعد الوضوء", verses: ["أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ"], cite: "سنن أبي داود ١٦٩، وصحيح مسلم ٢٣٤" },
+    { h: "محتاج مراجعة شيخ", lines: ["حاجات زي مسح الأذنين، والتسمية قبل الوضوء، والمسح على الجوارب: المصادر اللي عندنا ساكتة عنها أو فيها كلام بين العلماء، فمش كتبناها هنا. اسأل شيخ."], sheikh: true },
+  ],
+  "salah": [
+    { h: "الصلوات الخمس وعدد ركعاتها", lines: ["الفجر: ركعتين.", "الظهر: أربع ركعات.", "العصر: أربع ركعات.", "المغرب: ثلاث ركعات.", "العشاء: أربع ركعات.", "المجموع: سبعتاشر ركعة في اليوم."], cite: "ابن باز — حكم صلاة الفجر ووقتها (فتوى ١٧٤٦٤)" },
+    { h: "مواقيت الصلاة", verses: ["أَقِمِ ٱلصَّلَوٰةَ لِدُلُوكِ ٱلشَّمْسِ إِلَىٰ غَسَقِ ٱلَّيْلِ وَقُرْءَانَ ٱلْفَجْرِ ۖ إِنَّ قُرْءَانَ ٱلْفَجْرِ كَانَ مَشْهُودًۭا"], lines: ["الفجر قبل ما تطلع الشمس، الظهر بعد ما الشمس تزول عن وسط السما، العصر بعد الظهر، المغرب بعد ما تغيب الشمس، والعشاء في الليل. المواعيد بالدقيقة بناخدها من أذان الجامع أو من تطبيق مواقيت الصلاة."], cite: "سورة الإسراء ٧٨" },
+    { h: "كيف أصلي؟", lines: ["أتوضأ وأستقبل القبلة.", "أقول: الله أكبر.", "أقرأ الفاتحة، وأقرأ معاها سورة قصيرة أحفظها.", "أركع وأقول: سبحان ربي العظيم.", "أقوم من الركوع وأقول: سمع الله لمن حمده، ربنا ولك الحمد.", "أسجد سجدتين وأقول: سبحان ربي الأعلى، وبين السجدتين أقول: رب اغفر لي.", "بعد الركعة التانية أجلس وأقرأ التحيات (التشهد الأول)، وبعدها أقوم أكمل باقي الركعات.", "في آخر الصلاة أجلس وأقرأ التحيات وأصلي على النبي، وبعدها أسلم: السلام عليكم ورحمة الله، على اليمين وعلى الشمال."], numbered: true, cite: "ابن باز — صفة صلاة النبي صلى الله عليه وسلم (فتوى ١٢٣٨٨) وحكم صلاة الفجر ووقتها" },
+    { h: "محتاج مراجعة شيخ", lines: ["السنن والنوافل، وأحكام السهو في الصلاة، وصلاة الجماعة: محتاجة تفصيل من شيخ أو من كتاب فقه."], sheikh: true },
+  ],
+  "pillars": [
+    { h: "أركان الإسلام خمسة", verses: ["بُنِيَ الإِسْلَامُ عَلَى خَمْسٍ: شَهَادَةِ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَنَّ مُحَمَّدًا رَسُولُ اللَّهِ، وَإِقَامِ الصَّلَاةِ، وَإِيتَاءِ الزَّكَاةِ، وَالْحَجِّ، وَصَوْمِ رَمَضَانَ"], cite: "صحيح البخاري ٨" },
+    { h: "١. الشهادتان", lines: ["أشهد إن مفيش إله غير الله، وإن محمدًا رسول الله."], cite: "صحيح البخاري ٨" },
+    { h: "٢. الصلاة", lines: ["خمس صلوات كل يوم، في أوقاتها."], cite: "صحيح البخاري ٨" },
+    { h: "٣. الزكاة", lines: ["بنطلع جزء من فلوسنا للفقرا والمحتاجين."], cite: "صحيح البخاري ٨" },
+    { h: "٤. الصوم", lines: ["بنصوم رمضان من الفجر للمغرب."], cite: "صحيح البخاري ٨" },
+    { h: "٥. الحج", lines: ["بنروح مكة ونطوف بالكعبة، للي يقدر."], cite: "صحيح البخاري ٨" },
+    { h: "محتاج مراجعة شيخ", lines: ["تفاصيل الزكاة (نصابها ومقدارها) وأحكام الحج خطوة خطوة: محتاجة شيخ."], sheikh: true },
+  ],
+  "duas": [
+    { h: "قبل الأكل", verses: ["بِسْمِ اللَّهِ"], lines: ["وقال النبي صلى الله عليه وسلم: «يا غلامُ، سمِّ اللهَ، وكُلْ بيمينك، وكُلْ مما يليك»."], cite: "صحيح البخاري ٥٣٧٦" },
+    { h: "بعد الأكل", verses: ["الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا الطَّعَامَ وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ"], cite: "سنن أبي داود ٤٠٢٣" },
+    { h: "عند النوم", verses: ["بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا"], cite: "صحيح البخاري ٦٣٢٤" },
+    { h: "عند الاستيقاظ", verses: ["الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ"], cite: "صحيح البخاري ٦٣٢٤" },
+    { h: "عند الخروج من البيت", verses: ["بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"], cite: "سنن أبي داود ٥٠٩٥" },
+    { h: "بعد الوضوء", verses: ["أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ"], cite: "سنن أبي داود ١٦٩، وصحيح مسلم ٢٣٤" },
+    { h: "دعاء نحبه", verses: ["اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى"], cite: "صحيح مسلم ٢٧٢١" },
+    { h: "تسبيح خفيف على اللسان", verses: ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ"], cite: "صحيح البخاري ٦٤٠٦" },
+    { h: "كنز من كنوز الجنة", verses: ["لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"], cite: "صحيح البخاري ٦٣٨٤" },
+    { h: "لما أحب أتعلم", verses: ["… وَقُل رَّبِّ زِدْنِى عِلْمًۭا"], cite: "سورة طه ١١٤" },
+    { h: "دعاء لبابا وماما", verses: ["… وَقُل رَّبِّ ٱرْحَمْهُمَا كَمَا رَبَّيَانِى صَغِيرًۭا"], cite: "سورة الإسراء ٢٤" },
+  ],
+  "adab": [
+    { h: "السلام", verses: ["وَإِذَا حُيِّيتُم بِتَحِيَّةٍۢ فَحَيُّوا۟ بِأَحْسَنَ مِنْهَآ أَوْ رُدُّوهَآ ۗ إِنَّ ٱللَّهَ كَانَ عَلَىٰ كُلِّ شَىْءٍ حَسِيبًا"], lines: ["نسلم ونقول: السلام عليكم ورحمة الله، والرد واجب.", "وقال النبي صلى الله عليه وسلم: «أفشوا السلام بينكم»."], cite: "سورة النساء ٨٦ — صحيح مسلم ٥٤" },
+    { h: "الأكل", lines: ["نقول بسم الله قبل ما نأكل، ونأكل باليمين، ومن اللي قدامنا.", "وبعد الأكل نقول: الحمد لله."], cite: "صحيح البخاري ٥٣٧٦ — سنن أبي داود ٤٠٢٣" },
+    { h: "بر الوالدين", verses: ["وَقَضَىٰ رَبُّكَ أَلَّا تَعْبُدُوٓا۟ إِلَّآ إِيَّاهُ وَبِٱلْوَٰلِدَيْنِ إِحْسَٰنًا ۚ إِمَّا يَبْلُغَنَّ عِندَكَ ٱلْكِبَرَ أَحَدُهُمَآ أَوْ كِلَاهُمَا فَلَا تَقُل لَّهُمَآ أُفٍّۢ وَلَا تَنْهَرْهُمَا وَقُل لَّهُمَا قَوْلًۭا كَرِيمًۭا", "وَٱخْفِضْ لَهُمَا جَنَاحَ ٱلذُّلِّ مِنَ ٱلرَّحْمَةِ وَقُل رَّبِّ ٱرْحَمْهُمَا كَمَا رَبَّيَانِى صَغِيرًۭا"], lines: ["بابا وماما تعبوا معانا، وربنا أمرنا نحسن إليهم ونقول لهم كلام حلو."], cite: "سورة الإسراء ٢٣-٢٤" },
+    { h: "النظافة", lines: ["وقال النبي صلى الله عليه وسلم: «الطُّهُورُ شَطْرُ الإِيمَانِ»."], cite: "صحيح مسلم ٢٢٣" },
+  ],
+};
+
+/* ---------------- أيقونات SVG (مش إيموجي) ---------------- */
+
+var DEEN_ICONS = {
+  crescent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 14.6A8.6 8.6 0 1 1 9.9 3.1a7 7 0 0 0 10.7 11.5z"/></svg>',
+  water: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.4 3.9 6 7.1 6 9.9a6 6 0 0 1-12 0C6 10.1 8.6 6.9 12 3z"/></svg>',
+  mosque: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6c2.3 2.1 3.5 3.6 3.5 5.4h-7c0-1.8 1.2-3.3 3.5-5.4z"/><path d="M5 21v-6.5a7 7 0 0 1 14 0V21"/><path d="M3 21h18"/><path d="M12 14v7"/></svg>',
+  pillars: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V8M12 21V8M19 21V8"/><path d="M3 21h18M3 8h18M3 8l9-4.5L21 8"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.4 5.2 8.2 4.6 4.8 4.6v13.2c3.4 0 5.6.6 7.2 2 1.6-1.4 3.8-2 7.2-2V4.6c-3.4 0-5.6.6-7.2 2z"/><path d="M12 6.6v13.2"/></svg>',
+  hands: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 21V9.4a1.9 1.9 0 0 1 3.8 0v3.1"/><path d="M15.8 21V9.4a1.9 1.9 0 0 0-3.8 0v3.1"/><path d="M5 12.4V16a5.6 5.6 0 0 0 5.6 5.6h2.8A5.6 5.6 0 0 0 19 16v-3.6"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.4S4.4 15.9 4.4 10.9A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.6 2.9c0 5-7.6 9.5-7.6 9.5z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>',
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.5 8.5"/><path d="M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="M21 15.6l-4.4-4.4L6.8 19.4"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.2h2.9L8.4 6h7.2l1.5 2.2H20a1 1 0 0 1 1 1v8.6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.2a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.6" r="3.4"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.4l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.8l6-.9z"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.4A8 8 0 1 0 18.2 17"/><path d="M20.4 4.6v6.4h-6.4"/></svg>',
+  game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="7.4" width="18.8" height="9.2" rx="4.6"/><path d="M8 10.6v2.8M6.6 12h2.8"/><circle cx="16.2" cy="11.4" r="1"/><circle cx="18" cy="13.4" r="1"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
+};
+
+function deenIconSvg(name) {
+  return '<span class="deen-svg">' + (DEEN_ICONS[name] || '') + '</span>';
+}
+
+/* ---------------- شاشات قسم دين ---------------- */
+
+var deenView = 'menu';
+
+function deenBackRow() {
+  var row = el('div', 'deen-back-row');
+  var b = el('button', 'tile hw-again deen-back');
+  b.setAttribute('aria-label', 'رجوع لقسم دين');
+  b.innerHTML = deenIconSvg('back') + '<span class="t-label">رجوع</span>';
+  b.addEventListener('click', function () { tapSound(); renderDeen(); });
+  row.appendChild(b);
+  return row;
+}
+
+function renderDeen() {
+  saveLast('deen');
+  currentSection = 'deen';
+  deenView = 'menu';
+  setTitle('دين');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  view.appendChild(el('div', 'deen-note', DEEN_NOTE));
+
+  var grid = el('div', 'deen-menu');
+  DEEN_TOPICS.forEach(function (t) {
+    var b = el('button', 'deen-topic');
+    b.style.background = t.color;
+    b.setAttribute('aria-label', t.label);
+    b.innerHTML = '<span class="dt-ic">' + (DEEN_ICONS[t.icon] || '') + '</span>' +
+                  '<span class="dt-label">' + t.label + '</span>';
+    b.addEventListener('click', function () {
+      tapSound();
+      if (t.id === 'surahs') renderDeenSurahs();
+      else if (t.id === 'videos') renderDeenVideos();
+      else renderDeenPage(t.id);
+    });
+    grid.appendChild(b);
+  });
+  view.appendChild(grid);
+}
+
+function deenCard(c) {
+  var card = el('div', 'deen-card' + (c.sheikh ? ' deen-need' : ''));
+  if (c.h) card.appendChild(el('div', 'deen-h', c.h));
+  if (c.verses) {
+    c.verses.forEach(function (v) {
+      card.appendChild(el('div', 'deen-ayah', v));
+    });
+  }
+  if (c.lines) {
+    var box = el(c.numbered ? 'ol' : 'div', c.numbered ? 'deen-steps' : 'deen-lines');
+    c.lines.forEach(function (t) {
+      box.appendChild(el(c.numbered ? 'li' : 'div', 'deen-line', t));
+    });
+    card.appendChild(box);
+  }
+  if (c.cite) card.appendChild(el('div', 'deen-cite', 'المصدر: ' + c.cite));
+  return card;
+}
+
+function renderDeenPage(id) {
+  var topic = null;
+  DEEN_TOPICS.forEach(function (t) { if (t.id === id) topic = t; });
+  if (!topic || !DEEN_PAGES[id]) { renderDeen(); return; }
+
+  saveLast('deen');
+  currentSection = 'deen';
+  deenView = id;
+  setTitle(topic.label);
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  var wrap = el('div', 'deen-page');
+  DEEN_PAGES[id].forEach(function (c) { wrap.appendChild(deenCard(c)); });
+  view.appendChild(wrap);
+  view.appendChild(deenBackRow());
+}
+
+/* ---------------- فيديوهات دين: الوضوء والصلاة ----------------
+   فيديوهات كرتون من قنوات عربية معروفة. كل واحد اتأكدنا منه بـ oEmbed
+   (العنوان واسم القناة)، والمدة اتأكدت من نتيجة البحث، والتضمين شغال.
+   مفيش فيديو من حد تاني متحمّل جوه التطبيق: كلهم بيتفرجوا من يوتيوب نفسه. */
+
+var DEEN_VIDEOS_NOTE = 'الفيديوهات دي بتاعة أصحابها على يوتيوب، ومحتاجة إنترنت؛ باقي التطبيق شغال من غير نت.';
+
+var DEEN_VIDEO_GROUPS = [
+  { id: 'wudu',  label: 'الوضوء', icon: 'water'  },
+  { id: 'salah', label: 'الصلاة', icon: 'mosque' }
+];
+
+var DEEN_VIDEOS = [
+  { g:'wudu', id:'y3Hd5srW_ak', ch:'Learn with Zakaria - تعلم مع زكريا', len:'٢:٢٧',
+    title:'تعلم كيفية الوضوء للاطفال | تعليم الوضوء للاطفال بطريقة سهلة - كارتون تعليم الوضوء مع زكريا' },
+  { g:'wudu', id:'5Abk7EU5EJI', ch:'Osratouna tv - قناة أسرتنا', len:'٢:٢٣',
+    title:'تعلم كيفية الوضوء مع رامي | تعليم الوضوء للأطفال | شرح كيفية الوضوء بطريقة سهلة' },
+  { g:'salah', id:'edL3W38ODd4', ch:'Learn with Zakaria - تعلم مع زكريا', len:'٧:٠٤',
+    title:'تعلم كيفية الصلاة مع زكريا | تعليم الصلاة للاطفال بطريقة سهلة - كارتون تعليم الصلاة للاطفال' },
+  { g:'salah', id:'Fm2RFyK3TEw', ch:'Osratouna tv - قناة أسرتنا', len:'١٠:٢٥',
+    title:'تعلم كيفية الصلاة مع رامي | تعليم الصلاة للأطفال | شرح كيفية الصلاة الصحيحة' },
+  { g:'salah', id:'L2F_myEd8ag', ch:'Learn with Zakaria - تعلم مع زكريا', len:'١٠:٤٥',
+    title:'كيفية صلاة الظهر و العصر مع زكريا | تعليم الصلاة للاطفال بطريقة سهلة - المسلم الصغير' }
+];
+
+function deenVideoCard(v) {
+  var b = el('button', 'video-card');
+  b.setAttribute('aria-label', v.title + ' — ' + v.ch + ' — ' + v.len);
+  b.innerHTML =
+    '<span class="vc-thumb">' +
+      '<img src="' + videoThumb(v.id) + '" alt="" width="480" height="360" loading="lazy">' +
+      '<span class="vc-play" aria-hidden="true">' + DEEN_ICONS.play + '</span>' +
+    '</span>' +
+    '<span class="vc-text">' +
+      '<span class="vc-title">' + v.title + '</span>' +
+      '<span class="vc-ch">' + v.ch + ' · ' + v.len + '</span>' +
+    '</span>';
+  var img = b.querySelector('img');
+  if (img) {
+    img.addEventListener('error', function () {
+      var th = b.querySelector('.vc-thumb');
+      if (th) th.className += ' no-thumb';
+    });
+  }
+  b.addEventListener('click', function () { tapSound(); openVideo(v); });
+  return b;
+}
+
+function renderDeenVideos() {
+  saveLast('deen');
+  currentSection = 'deen';
+  deenView = 'videos';
+  setTitle('فيديوهات دين');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  view.appendChild(el('div', 'deen-note dv-note', DEEN_VIDEOS_NOTE));
+
+  if (navigator.onLine === false) {
+    view.appendChild(videosOfflineBox());
+    view.appendChild(deenBackRow());
+    return;
+  }
+
+  DEEN_VIDEO_GROUPS.forEach(function (g) {
+    var sec = el('section', 'dv-group');
+    var h = el('div', 'dv-h');
+    h.innerHTML = deenIconSvg(g.icon) + '<span>' + g.label + '</span>';
+    sec.appendChild(h);
+
+    var grid = el('div', 'video-grid dv-grid');
+    DEEN_VIDEOS.forEach(function (v) {
+      if (v.g === g.id) grid.appendChild(deenVideoCard(v));
+    });
+    sec.appendChild(grid);
+    view.appendChild(sec);
+  });
+
+  view.appendChild(deenBackRow());
+}
+
+/* ---------------- سور قصيرة: تلاوة الشيخ وترديد الأطفال ---------------- */
+
+/* التلاوة: المصحف المعلم — الشيخ محمد صديق المنشاوي والأطفال بيرددوا وراه.
+   كل آية مقسومة ملفين: (a) الشيخ، (b) الأطفال. الاتنين من نفس التسجيل المنشور. */
+var QURAN_BASE = 'audio/quran/';
+var QURAN_POS_KEY = 'atfal:quranPos';
+var QURAN_ATTRIB = 'تلاوة: الشيخ محمد صديق المنشاوي، والأطفال بيرددوا وراه — المصحف المعلم. المصدر: Quran.com';
+
+var QICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.4" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.4" y="5" width="4.2" height="14" rx="1.3"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5 20 7l-3.5 3.5"/><path d="M20 7H7.8A4.3 4.3 0 0 0 3.5 11.3"/><path d="M7.5 20.5 4 17l3.5-3.5"/><path d="M4 17h12.2a4.3 4.3 0 0 0 4.3-4.3"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>'
+};
+
+var QURAN = {
+  ch: 0, v: 1, mode: 'listen', gapSel: 'auto', loop: false,
+  playing: false, phase: 'idle', audio: null,
+  gapTimer: null, gapEndAt: 0, gapTotal: 0,
+  beatTimer: null, ui: null
+};
+
+function qSurah(n) {
+  var s = null;
+  DEEN_SURAHS.forEach(function (x) { if (x.n === n) s = x; });
+  return s;
+}
+
+function quranSaved() {
+  try {
+    var raw = localStorage.getItem(QURAN_POS_KEY);
+    if (!raw) return null;
+    var p = JSON.parse(raw);
+    if (!p || !qSurah(p.ch)) return null;
+    return p;
+  } catch (e) { return null; }
+}
+
+function quranRemember(ch, v) {
+  try { localStorage.setItem(QURAN_POS_KEY, JSON.stringify({ ch: ch, v: v })); } catch (e) {}
+}
+
+function qSrc(ch, v, part) {
+  return QURAN_BASE + 's' + ch + '-v' + v + '-' + part + '.mp3';
+}
+
+function qClearTimers() {
+  if (QURAN.gapTimer) { clearInterval(QURAN.gapTimer); QURAN.gapTimer = null; }
+  if (QURAN.beatTimer) { clearTimeout(QURAN.beatTimer); QURAN.beatTimer = null; }
+}
+
+function qReleaseAudio() {
+  if (QURAN.audio) {
+    try {
+      QURAN.audio.pause();
+      QURAN.audio.removeAttribute('src');
+      QURAN.audio.load();
+    } catch (e) {}
+    QURAN.audio = null;
+  }
+}
+
+/* --- واجهة --- */
+
+function qUi() {
+  if (!QURAN.ui || !QURAN.ui.play || !document.body.contains(QURAN.ui.play)) return null;
+  return QURAN.ui;
+}
+
+function qStatus(txt, kind) {
+  var u = qUi();
+  if (!u) return;
+  u.statusTxt.textContent = txt;
+  u.status.className = 'q-status' + (kind ? ' q-' + kind : '');
+}
+
+function qPaint() {
+  var u = qUi();
+  if (!u) return;
+  u.play.innerHTML = QURAN.playing ? QICON.pause : QICON.play;
+  u.play.setAttribute('aria-label', QURAN.playing ? 'وقّف الصوت' : 'شغّل الصوت');
+  u.rep.className = 'q-btn q-rep' + (QURAN.loop ? ' q-on' : '');
+  u.rep.setAttribute('aria-pressed', QURAN.loop ? 'true' : 'false');
+  u.modeListen.className = 'q-mode' + (QURAN.mode === 'listen' ? ' q-on' : '');
+  u.modeHifz.className = 'q-mode' + (QURAN.mode === 'hifz' ? ' q-on' : '');
+  u.gaps.hidden = QURAN.mode !== 'hifz';
+  for (var i = 0; i < u.gapChips.length; i++) {
+    var g = u.gapChips[i];
+    g.className = 'q-chip' + (String(QURAN.gapSel) === g.getAttribute('data-gap') ? ' q-on' : '');
+  }
+  if (u.list) {
+    var rows = u.list.children;
+    for (var j = 0; j < rows.length; j++) {
+      if (j === QURAN.v - 1) rows[j].classList.add('q-now');
+      else rows[j].classList.remove('q-now');
+    }
+  }
+}
+
+function qScrollToVerse() {
+  var u = qUi();
+  if (!u || !u.list) return;
+  var row = u.list.children[QURAN.v - 1];
+  if (row && row.scrollIntoView) {
+    try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { row.scrollIntoView(); }
+  }
+}
+
+/* --- التشغيل --- */
+
+function qPhase(part) {
+  qClearTimers();
+  qReleaseAudio();
+  var s = qSurah(QURAN.ch);
+  if (!s) return;
+  var a = new Audio(qSrc(QURAN.ch, QURAN.v, part));
+  a.preload = 'auto';
+  QURAN.audio = a;
+  QURAN.phase = part;
+  QURAN.playing = true;
+  qStatus('بيحضّر الصوت…', 'load');
+  qPaint();
+
+  a.addEventListener('playing', function () {
+    if (QURAN.audio !== a) return;
+    qStatus(part === 'a' ? 'الشيخ بيقرأ الآية ' + toArabicDigits(QURAN.v)
+                         : 'الأطفال بيرددوا وراه', part);
+    qPaint();
+  });
+  a.addEventListener('ended', function () {
+    if (QURAN.audio !== a) return;
+    qEnded();
+  });
+  a.addEventListener('error', function () {
+    if (QURAN.audio !== a) return;
+    QURAN.playing = false;
+    qStatus('الصوت مش موجود على الجهاز — دوس تاني', 'warn');
+    qPaint();
+  });
+
+  var p = a.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch(function () {
+      if (QURAN.audio !== a) return;
+      QURAN.playing = false;
+      qStatus('دوس على زرار التشغيل تسمع', 'warn');
+      qPaint();
+    });
+  }
+}
+
+function qGapStart(ms) {
+  QURAN.phase = 'gap';
+  QURAN.gapEndAt = Date.now() + ms;
+  QURAN.gapTotal = ms;
+  qGapTick();
+  QURAN.gapTimer = setInterval(qGapTick, 200);
+}
+
+function qGapTick() {
+  var left = QURAN.gapEndAt - Date.now();
+  if (left <= 0) {
+    if (QURAN.gapTimer) { clearInterval(QURAN.gapTimer); QURAN.gapTimer = null; }
+    if (QURAN.playing) qPhase('b');
+    return;
+  }
+  qStatus('دورك تقولها… ' + toArabicDigits(Math.ceil(left / 1000)), 'gap');
+}
+
+function qGapMs(sheikhSec) {
+  if (QURAN.gapSel === 'auto') {
+    var ms = Math.round(sheikhSec * 1400);
+    return Math.min(15000, Math.max(2500, ms));
+  }
+  return parseInt(QURAN.gapSel, 10) * 1000;
+}
+
+function qEnded() {
+  if (!QURAN.playing) return;
+  if (QURAN.phase === 'a') {
+    var sec = QURAN.audio ? QURAN.audio.duration || 3 : 3;
+    if (QURAN.mode === 'hifz') {
+      qGapStart(qGapMs(sec));
+    } else {
+      QURAN.beatTimer = setTimeout(function () {
+        QURAN.beatTimer = null;
+        if (QURAN.playing) qPhase('b');
+      }, 220);
+    }
+    return;
+  }
+  /* خلص كلام الأطفال */
+  if (QURAN.loop) { qPhase('a'); return; }
+  var s = qSurah(QURAN.ch);
+  if (s && QURAN.v < s.ayahs.length) {
+    QURAN.v++;
+    quranRemember(QURAN.ch, QURAN.v);
+    qPaint();
+    qScrollToVerse();
+    qPhase('a');
+    return;
+  }
+  QURAN.playing = false;
+  QURAN.phase = 'done';
+  qStatus('خلصت السورة — برافو!', 'done');
+  qPaint();
+}
+
+function quranStart(ch, v, autoplay) {
+  var s = qSurah(ch);
+  if (!s) return;
+  QURAN.ch = ch;
+  QURAN.v = Math.min(Math.max(1, v), s.ayahs.length);
+  QURAN.phase = 'idle';
+  QURAN.playing = false;
+  qClearTimers();
+  qReleaseAudio();
+  quranRemember(ch, QURAN.v);
+  qPaint();
+  qScrollToVerse();
+  if (autoplay) qPhase('a');
+  else qStatus('دوس على التشغيل تسمع الآية', 'idle');
+}
+
+function quranToggle() {
+  initAudio();
+  if (QURAN.playing) {
+    /* إيقاف مؤقت: بيسيب المكان زي ما هو */
+    if (QURAN.phase === 'gap') {
+      QURAN.gapTotal = Math.max(0, QURAN.gapEndAt - Date.now());
+      if (QURAN.gapTimer) { clearInterval(QURAN.gapTimer); QURAN.gapTimer = null; }
+      QURAN.playing = false;
+      qStatus('وقفنا — دوس تاني تكمل', 'idle');
+    } else if (QURAN.audio) {
+      try { QURAN.audio.pause(); } catch (e) {}
+      QURAN.playing = false;
+      qStatus('وقفنا — دوس تاني تكمل', 'idle');
+    } else {
+      QURAN.playing = false;
+      qStatus('دوس على التشغيل تسمع الآية', 'idle');
+    }
+    qPaint();
+    return;
+  }
+  /* تشغيل / إكمال من نفس المكان */
+  if (QURAN.phase === 'gap') {
+    QURAN.playing = true;
+    qGapStart(Math.max(300, QURAN.gapTotal || 2000));
+    qPaint();
+    return;
+  }
+  if (QURAN.audio && QURAN.phase !== 'done' && QURAN.phase !== 'idle') {
+    QURAN.playing = true;
+    var a = QURAN.audio;
+    var p = a.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () { qPhase(QURAN.phase === 'b' ? 'b' : 'a'); });
+    }
+    qPaint();
+    return;
+  }
+  qPhase('a');
+}
+
+function quranStep(dir) {
+  var s = qSurah(QURAN.ch);
+  if (!s) return;
+  var was = QURAN.playing;
+  var v = QURAN.v + dir;
+  if (v < 1) v = 1;
+  if (v > s.ayahs.length) v = s.ayahs.length;
+  quranStart(QURAN.ch, v, was);
+}
+
+function quranStop() {
+  qClearTimers();
+  qReleaseAudio();
+  QURAN.playing = false;
+  QURAN.phase = 'idle';
+}
+
+/* --- الشاشات --- */
+
+function renderDeenSurahs() {
+  saveLast('deen');
+  currentSection = 'deen';
+  deenView = 'surahs';
+  setTitle('سور قصيرة');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  view.appendChild(el('div', 'deen-note',
+    'دوس على السورة. الشيخ بيقرأ الآية، وبعدها الأطفال بيرددوا وراها — وتقدر توقف وتكمّل في أي وقت.'));
+
+  var saved = quranSaved();
+  if (saved) {
+    var sm = qSurah(saved.ch);
+    var resume = el('button', 'q-resume');
+    resume.innerHTML = QICON.play + '<span>كمّل من سورة ' + sm.name + ' — آية ' + toArabicDigits(saved.v) + '</span>';
+    resume.addEventListener('click', function () {
+      tapSound();
+      renderQuranSurah(saved.ch, saved.v);
+    });
+    view.appendChild(resume);
+  }
+
+  var wrap = el('div', 'deen-page q-surahs');
+  DEEN_SURAHS.forEach(function (s) {
+    var b = el('button', 'q-surah');
+    b.setAttribute('aria-label', 'سورة ' + s.name);
+    var txt = el('span', 'q-surah-txt');
+    txt.appendChild(el('span', 'q-surah-name', s.name));
+    txt.appendChild(el('span', 'q-surah-meta', toArabicDigits(s.ayahs.length) + ' آيات'));
+    b.appendChild(txt);
+    b.appendChild(el('span', 'q-surah-ic', QICON.play));
+    b.addEventListener('click', function () {
+      tapSound();
+      renderQuranSurah(s.n, 1);
+    });
+    wrap.appendChild(b);
+  });
+  view.appendChild(wrap);
+  view.appendChild(deenBackRow());
+}
+
+function renderQuranSurah(n, startVerse) {
+  var s = qSurah(n);
+  if (!s) { renderDeenSurahs(); return; }
+  saveLast('deen');
+  currentSection = 'deen';
+  deenView = 'surah';
+  setTitle(s.name);
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  var wrap = el('div', 'deen-page quran-page');
+
+  var head = el('div', 'q-head');
+  head.appendChild(el('div', 'q-head-name', 'سورة ' + s.name));
+  head.appendChild(el('div', 'q-head-sub', QURAN_ATTRIB));
+  wrap.appendChild(head);
+
+  var list = el('div', 'q-list');
+  s.ayahs.forEach(function (a, i) {
+    var row = el('div', 'q-ayah');
+    row.appendChild(el('div', 'q-ayah-text', a));
+    row.appendChild(el('span', 'q-aynum', toArabicDigits(i + 1)));
+    row.addEventListener('click', function () {
+      tapSound();
+      quranStart(n, i + 1, true);
+    });
+    list.appendChild(row);
+  });
+  wrap.appendChild(list);
+
+  /* شريط التشغيل */
+  var bar = el('div', 'q-player');
+
+  var modes = el('div', 'q-modes');
+  var mListen = el('button', 'q-mode', 'سماع');
+  var mHifz = el('button', 'q-mode', 'تحفيظ');
+  mListen.addEventListener('click', function () { tapSound(); QURAN.mode = 'listen'; qPaint(); });
+  mHifz.addEventListener('click', function () { tapSound(); QURAN.mode = 'hifz'; qPaint(); });
+  modes.appendChild(mListen);
+  modes.appendChild(mHifz);
+  bar.appendChild(modes);
+
+  var status = el('div', 'q-status');
+  var statusTxt = el('span', 'q-status-txt', '');
+  status.appendChild(el('span', 'q-dot'));
+  status.appendChild(statusTxt);
+  bar.appendChild(status);
+
+  var ctrl = el('div', 'q-controls');
+  var prev = el('button', 'q-btn q-prev');
+  prev.innerHTML = QICON.prev;
+  prev.setAttribute('aria-label', 'الآية اللي قبلها');
+  var play = el('button', 'q-btn q-play');
+  play.innerHTML = QICON.play;
+  play.setAttribute('aria-label', 'شغّل الصوت');
+  var rep = el('button', 'q-btn q-rep');
+  rep.innerHTML = QICON.repeat;
+  rep.setAttribute('aria-label', 'كرّر الآية');
+  var next = el('button', 'q-btn q-next');
+  next.innerHTML = QICON.next;
+  next.setAttribute('aria-label', 'الآية اللي بعدها');
+
+  prev.addEventListener('click', function () { tapSound(); quranStep(-1); });
+  next.addEventListener('click', function () { tapSound(); quranStep(1); });
+  play.addEventListener('click', function () { tapSound(); quranToggle(); });
+  rep.addEventListener('click', function () {
+    tapSound();
+    QURAN.loop = !QURAN.loop;
+    qPaint();
+  });
+
+  ctrl.appendChild(prev);
+  ctrl.appendChild(play);
+  ctrl.appendChild(rep);
+  ctrl.appendChild(next);
+  bar.appendChild(ctrl);
+
+  var gaps = el('div', 'q-gaps');
+  var gapChips = [];
+  [['auto', 'زي مدة الآية'], ['3', '٣ ثوانٍ'], ['6', '٦ ثوانٍ'], ['10', '١٠ ثوانٍ']].forEach(function (g) {
+    var c = el('button', 'q-chip', g[1]);
+    c.setAttribute('data-gap', g[0]);
+    c.addEventListener('click', function () { tapSound(); QURAN.gapSel = g[0]; qPaint(); });
+    gapChips.push(c);
+    gaps.appendChild(c);
+  });
+  bar.appendChild(gaps);
+  wrap.appendChild(bar);
+
+  view.appendChild(wrap);
+  view.appendChild(deenBackRow());
+
+  QURAN.ui = {
+    list: list, play: play, rep: rep, status: status, statusTxt: statusTxt,
+    modeListen: mListen, modeHifz: mHifz, gaps: gaps, gapChips: gapChips
+  };
+
+  quranStart(n, startVerse || 1, false);
+  if (startVerse && startVerse > 1) qScrollToVerse();
+}
+
+/* ---------------- صوري: صور الطفل وألعابه ----------------
+   الصور بتتخزن على الجهاز بس (IndexedDB)، ومش بتترفع لأي مكان.
+   بنحفظ نسخة مصغّرة (أقصى طول ٩٠٠ بكسل) عشان حجم التطبيق يفضل معقول،
+   والصورة الأصلية في الجاليري مش بنلمسها. */
+
+var PHOTO_DB_NAME  = 'baraem-photos';
+var PHOTO_STORE    = 'photos';
+var PHOTO_MAX_SIDE = 900;    /* أقصى طول للنسخة المتخزنة */
+var PHOTO_QUALITY  = 0.82;
+var PHOTO_LIMIT    = 40;     /* أقصى عدد صور */
+var PHOTO_MEM_PAIRS    = 4;  /* زي لعبة الذاكرة العادية: ٤ أزواج */
+var PHOTO_FIND_ROUNDS  = 5;  /* زي لعبة الأشكال والألوان: ٥ أسئلة */
+var PHOTO_FIND_CHOICES = 3;
+var PHOTO_MEM_MIN  = 2;
+var PHOTO_FIND_MIN = 3;
+
+var PHOTOS_NOTE = 'الصور دي متخزنة على الجهاز بس، ومش بتترفع لأي مكان.';
+
+/* كلام التشجيع هنا من غير إيموجي، والأصوات هي نفس أصوات باقي الألعاب */
+var PHOTO_PRAISE = ['برافو!', 'شاطر!', 'تمام كده!', 'حلو أوي!', 'أنت بطل!'];
+var photoState = { loaded:false, view:'menu', items:[], busy:false };
+var photoMem  = { stars:0, open:[], locked:false, left:0 };
+var photoFind = { idx:0, stars:0, locked:false, rounds:[] };
+
+function photoStarsHtml(n) {
+  return '<span class="pstar">' + DEEN_ICONS.star + '</span> ' + toArabicDigits(n);
+}
+
+/* ---------- التخزين على الجهاز ---------- */
+
+function photoDb() {
+  return new Promise(function (resolve, reject) {
+    if (!window.indexedDB) { reject(new Error('no-idb')); return; }
+    var req = window.indexedDB.open(PHOTO_DB_NAME, 1);
+    req.onupgradeneeded = function () {
+      var db = req.result;
+      if (!db.objectStoreNames.contains(PHOTO_STORE)) {
+        db.createObjectStore(PHOTO_STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error || new Error('db')); };
+  });
+}
+
+function photoAll() {
+  return photoDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var out = [];
+      var tx = db.transaction(PHOTO_STORE, 'readonly');
+      var req = tx.objectStore(PHOTO_STORE).openCursor();
+      req.onsuccess = function () {
+        var cur = req.result;
+        if (cur) { out.push(cur.value); cur.continue(); }
+        else { try { db.close(); } catch (e) {} resolve(out); }
+      };
+      req.onerror = function () { try { db.close(); } catch (e) {} reject(req.error); };
+    });
+  });
+}
+
+function photoPut(rec) {
+  return photoDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(PHOTO_STORE, 'readwrite');
+      tx.objectStore(PHOTO_STORE).put(rec);
+      tx.oncomplete = function () { try { db.close(); } catch (e) {} resolve(rec.id); };
+      tx.onerror = function () { try { db.close(); } catch (e) {} reject(tx.error); };
+    });
+  });
+}
+
+function photoDel(id) {
+  return photoDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(PHOTO_STORE, 'readwrite');
+      tx.objectStore(PHOTO_STORE).delete(id);
+      tx.oncomplete = function () { try { db.close(); } catch (e) {} resolve(true); };
+      tx.onerror = function () { try { db.close(); } catch (e) {} reject(tx.error); };
+    });
+  });
+}
+
+function photoLoad() {
+  if (photoState.loaded) return Promise.resolve(photoState.items);
+  return photoAll().then(function (items) {
+    items.sort(function (a, b) { return a.addedAt - b.addedAt; });
+    photoState.items = items;
+    photoState.loaded = true;
+    return items;
+  }).catch(function () {
+    photoState.items = [];
+    photoState.loaded = true;
+    return [];
+  });
+}
+
+/* ---------- اختيار الصور من الجاليري ---------- */
+
+var photoInput = null;
+
+function photoPicker() {
+  if (!photoInput) {
+    photoInput = document.createElement('input');
+    photoInput.type = 'file';
+    photoInput.accept = 'image/*';
+    photoInput.multiple = true;
+    photoInput.setAttribute('aria-hidden', 'true');
+    photoInput.style.position = 'fixed';
+    photoInput.style.left = '-9999px';
+    photoInput.addEventListener('change', function () {
+      var files = [].slice.call(photoInput.files || []);
+      photoInput.value = '';
+      if (files.length) photoImport(files);
+    });
+    document.body.appendChild(photoInput);
+  }
+  return photoInput;
+}
+
+function photoPick() {
+  photoPicker().click();
+}
+
+/* بنصغّر الصورة على كانفس وبنحفظ JPEG. الأصل مش بيتغير. */
+function photoShrink(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    var done = false;
+    function finish(fn, arg) {
+      if (done) return;
+      done = true;
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      fn(arg);
+    }
+    img.onload = function () {
+      try {
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (!w || !h) { finish(reject, new Error('size')); return; }
+        var scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+        var c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+        finish(resolve, { src: c.toDataURL('image/jpeg', PHOTO_QUALITY), w: cw, h: ch });
+      } catch (e) { finish(reject, e); }
+    };
+    img.onerror = function () { finish(reject, new Error('load')); };
+    img.src = url;
+  });
+}
+
+function photoImport(files) {
+  if (photoState.busy) return;
+  photoState.busy = true;
+  tapSound();
+
+  var room = Math.max(0, PHOTO_LIMIT - photoState.items.length);
+  var list = files.slice(0, room);
+  var skipped = files.length - list.length;
+
+  if (!list.length) {
+    photoState.busy = false;
+    photoFlash('وصلت للحد الأقصى (' + toArabicDigits(PHOTO_LIMIT) + ' صورة). امسح صورة عشان تضيف غيرها.');
+    return;
+  }
+
+  photoFlash('بنجهّز ' + toArabicDigits(list.length) + ' صورة…');
+
+  var added = 0, failed = 0;
+  var chain = Promise.resolve();
+  list.forEach(function (file) {
+    chain = chain.then(function () {
+      return photoShrink(file).then(function (small) {
+        var rec = {
+          id: 'p' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+          src: small.src,
+          w: small.w,
+          h: small.h,
+          addedAt: Date.now()
+        };
+        return photoPut(rec).then(function () {
+          added++;
+          photoState.items.push(rec);
+        });
+      }).catch(function () { failed++; });
+    });
+  });
+
+  chain.then(function () {
+    photoState.items.sort(function (a, b) { return a.addedAt - b.addedAt; });
+    photoState.busy = false;
+    var msg = 'ضفنا ' + toArabicDigits(added) + ' صورة';
+    if (failed) msg += '، و' + toArabicDigits(failed) + ' مش عرفنا نقراها';
+    if (skipped > 0) msg += '، وفيه ' + toArabicDigits(skipped) + ' زيادة عن الحد';
+    renderPhotos();
+    photoFlash(msg);
+  });
+}
+
+function photoFlash(msg) {
+  var box = document.getElementById('photoFlash');
+  if (!box) return;
+  box.textContent = msg;
+  box.hidden = false;
+}
+
+/* ---------- الشاشة الرئيسية للصور ---------- */
+
+function renderPhotos() {
+  saveLast('photos');
+  currentSection = 'photos';
+  photoState.view = 'menu';
+  setTitle('صوري');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  view.appendChild(el('div', 'photo-note', PHOTOS_NOTE));
+
+  var flash = el('div', 'photo-flash', '');
+  flash.id = 'photoFlash';
+  flash.hidden = true;
+  view.appendChild(flash);
+
+  var holder = el('div', 'photo-holder');
+  holder.id = 'photoHolder';
+  view.appendChild(holder);
+
+  /* لو التخزين اتأخر أو وقف، بنرسم برضه باللي عندنا بدل ما الشاشة تفضل فاضية */
+  var painted = false;
+  function paintMenu() {
+    if (painted) return;
+    painted = true;
+    if (currentSection !== 'photos' || photoState.view !== 'menu') return;
+    photoPaintMenu(holder);
+  }
+  photoLoad().then(paintMenu).catch(paintMenu);
+  setTimeout(paintMenu, 1500);
+}
+
+function photoPaintMenu(holder) {
+  holder.innerHTML = '';
+
+  if (!photoState.items.length) {
+    holder.appendChild(photoEmptyBox());
+    return;
+  }
+
+  var games = el('div', 'photo-games');
+  games.appendChild(photoGameTile('memory', 'لعبة الذاكرة', 'camera', PHOTO_MEM_MIN,
+    'لاقي كل صورتين زي بعض'));
+  games.appendChild(photoGameTile('find', 'فين الصورة', 'photo', PHOTO_FIND_MIN,
+    'دوس على الصورة اللي فوق'));
+  holder.appendChild(games);
+
+  var head = el('div', 'photo-head');
+  head.appendChild(el('span', 'ph-count', 'صوري (' + toArabicDigits(photoState.items.length) + ')'));
+  head.appendChild(photoAddButton('أضف صور'));
+  holder.appendChild(head);
+
+  var grid = el('div', 'photo-grid');
+  photoState.items.forEach(function (p) { grid.appendChild(photoThumb(p)); });
+  holder.appendChild(grid);
+
+  if (photoState.items.length >= PHOTO_LIMIT) {
+    holder.appendChild(el('div', 'photo-hint',
+      'وصلت للحد الأقصى (' + toArabicDigits(PHOTO_LIMIT) + ' صورة). امسح صورة عشان تضيف غيرها.'));
+  }
+}
+
+function photoAddButton(label) {
+  var b = el('button', 'photo-add');
+  b.setAttribute('aria-label', label);
+  b.innerHTML = deenIconSvg('plus') + '<span>' + label + '</span>';
+  b.addEventListener('click', function () { tapSound(); photoPick(); });
+  return b;
+}
+
+function photoGameTile(id, label, icon, need, hint) {
+  var enough = photoState.items.length >= need;
+  var b = el('button', 'photo-game' + (enough ? '' : ' need'));
+  b.setAttribute('aria-label', label);
+  b.innerHTML =
+    '<span class="pg-ic">' + deenIconSvg(icon) + '</span>' +
+    '<span class="pg-label">' + label + '</span>' +
+    '<span class="pg-hint">' +
+      (enough ? hint : 'محتاج ' + toArabicDigits(need) + ' صور على الأقل') +
+    '</span>';
+  b.addEventListener('click', function () {
+    tapSound();
+    if (!enough) { renderPhotoNeed(id); return; }
+    if (id === 'memory') renderPhotoMemory();
+    else renderPhotoFind();
+  });
+  return b;
+}
+
+function photoThumb(p) {
+  var box = el('div', 'photo-thumb');
+  var img = document.createElement('img');
+  img.src = p.src;
+  img.alt = '';
+  img.loading = 'lazy';
+  box.appendChild(img);
+
+  var del = el('button', 'photo-del');
+  del.setAttribute('aria-label', 'امسح الصورة');
+  del.innerHTML = DEEN_ICONS.trash;
+  del.addEventListener('click', function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    tapSound();
+    var ok = true;
+    try { ok = window.confirm('نمسح الصورة دي من التطبيق؟ الصورة الأصلية في الجاليري مش بتتأثر.'); } catch (e) { ok = true; }
+    if (!ok) return;
+    photoDel(p.id).then(function () {
+      photoState.items = photoState.items.filter(function (x) { return x.id !== p.id; });
+      renderPhotos();
+    }).catch(function () { photoFlash('مش عرفنا نمسح الصورة. جرّب تاني.'); });
+  });
+  box.appendChild(del);
+  return box;
+}
+
+function photoEmptyBox() {
+  var box = el('div', 'photo-empty');
+  box.innerHTML =
+    '<div class="pe-ic">' + deenIconSvg('photo') + '</div>' +
+    '<div class="pe-title">لسه مفيش صور</div>' +
+    '<div class="pe-text">دوس «أضف صور» واختار صور ابنك من الجاليري.</div>';
+  box.appendChild(photoAddButton('أضف صور'));
+  return box;
+}
+
+function photosBackRow() {
+  var row = el('div', 'deen-back-row');
+  var b = el('button', 'tile hw-again deen-back');
+  b.setAttribute('aria-label', 'رجوع لصوري');
+  b.innerHTML = deenIconSvg('back') + '<span class="t-label">رجوع</span>';
+  b.addEventListener('click', function () { tapSound(); renderPhotos(); });
+  row.appendChild(b);
+  return row;
+}
+
+function renderPhotoNeed(id) {
+  photoState.view = 'need';
+  setTitle('صوري');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+
+  var need = id === 'memory' ? PHOTO_MEM_MIN : PHOTO_FIND_MIN;
+  var have = photoState.items.length;
+  var box = el('div', 'photo-empty');
+  box.innerHTML =
+    '<div class="pe-ic">' + deenIconSvg(id === 'memory' ? 'camera' : 'photo') + '</div>' +
+    '<div class="pe-title">' + (id === 'memory' ? 'لعبة الذاكرة' : 'فين الصورة') + '</div>' +
+    '<div class="pe-text">اللعبة دي محتاجة ' + toArabicDigits(need) + ' صور على الأقل، وعندك ' +
+      toArabicDigits(have) + '.</div>';
+  box.appendChild(photoAddButton('أضف صور'));
+  view.appendChild(box);
+  view.appendChild(photosBackRow());
+}
+
+/* ---------- لعبة الذاكرة بصوره ---------- */
+
+function renderPhotoMemory() {
+  saveLast('photos');
+  currentSection = 'photos';
+  photoState.view = 'memory';
+  setTitle('لعبة الذاكرة');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+  preloadClips(['say-yalla', 'say-bravo', 'say-shater', 'say-tamam', 'say-helw', 'say-batal']);
+
+  var head = el('div', 'game-head');
+  var q = el('div', 'question', 'قلّب الكروت وطلّع أزواج الصور');
+  q.id = 'question';
+  var stars = el('div', 'stars', photoStarsHtml(0));
+  stars.id = 'stars';
+  head.appendChild(q);
+  head.appendChild(stars);
+  view.appendChild(head);
+
+  var board = el('div', 'mem-board');
+  board.id = 'memBoard';
+  view.appendChild(board);
+
+  var praise = el('div', 'praise', '');
+  praise.id = 'praise';
+  view.appendChild(praise);
+
+  view.appendChild(photosBackRow());
+
+  playClip('say-yalla');
+  setTimeout(function () {
+    if (photoState.view === 'memory' && currentSection === 'photos') photoMemoryBoard();
+  }, 900);
+}
+
+function photoMemoryBoard() {
+  photoMem.stars = 0;
+  photoMem.open = [];
+  photoMem.locked = false;
+
+  var board = document.getElementById('memBoard');
+  if (!board) return;
+  board.classList.remove('done');
+  board.innerHTML = '';
+
+  var praise = document.getElementById('praise');
+  if (praise) praise.textContent = '';
+
+  var starEl = document.getElementById('stars');
+  if (starEl) starEl.innerHTML = photoStarsHtml(0);
+
+  var pairs = Math.min(PHOTO_MEM_PAIRS, photoState.items.length);
+  photoMem.left = pairs;
+
+  var picks = shuffle(photoState.items).slice(0, pairs);
+  var deck = [];
+  picks.forEach(function (p) {
+    deck.push({ key: p.id, photo: p });
+    deck.push({ key: p.id, photo: p });
+  });
+  deck = shuffle(deck);
+
+  deck.forEach(function (c) {
+    var b = el('button', 'mem-card');
+    b.setAttribute('data-key', c.key);
+    b.setAttribute('aria-label', 'كارت مقلوب');
+    b.innerHTML = '<span class="mem-inner">' +
+                    '<span class="mem-back" aria-hidden="true">' + DEEN_ICONS.camera + '</span>' +
+                    '<span class="mem-face mem-photo" aria-hidden="true">' +
+                      '<img src="' + c.photo.src + '" alt="">' +
+                    '</span>' +
+                  '</span>';
+    b.addEventListener('click', function () { photoTapMem(b, c); });
+    board.appendChild(b);
+  });
+}
+
+function photoTapMem(btn, card) {
+  if (photoMem.locked) return;
+  if (btn.className.indexOf('up') !== -1) return;
+  if (btn.className.indexOf('matched') !== -1) return;
+
+  btn.className += ' up';
+  tapSound();
+  var praise = document.getElementById('praise');
+  if (!photoMem.open.length && praise) praise.textContent = '';
+  photoMem.open.push({ btn: btn, card: card });
+
+  if (photoMem.open.length < 2) return;
+
+  var a = photoMem.open[0];
+  var b = photoMem.open[1];
+  photoMem.open = [];
+
+  if (a.card.key === b.card.key) {
+    a.btn.className += ' matched';
+    b.btn.className += ' matched';
+    photoMem.stars++;
+    photoMem.left--;
+
+    var starEl = document.getElementById('stars');
+    if (starEl) starEl.innerHTML = photoStarsHtml(photoMem.stars);
+
+    happySound();
+    var pi = randomInt(PHOTO_PRAISE.length);
+    playClip(PRAISE_CLIPS[pi]);
+    if (praise) praise.textContent = PHOTO_PRAISE[pi];
+
+    if (photoMem.left <= 0) {
+      photoMem.locked = true;
+      var board = document.getElementById('memBoard');
+      if (board) board.className += ' done';
+      setTimeout(function () {
+        if (photoState.view === 'memory' && currentSection === 'photos') photoMemDone();
+      }, 1500);
+    }
+    return;
+  }
+
+  photoMem.locked = true;
+  a.btn.className += ' miss';
+  b.btn.className += ' miss';
+  softWrongSound();
+  if (praise) praise.textContent = 'جرّب تاني';
+
+  setTimeout(function () {
+    removeCls(a.btn, 'up');
+    removeCls(a.btn, 'miss');
+    removeCls(b.btn, 'up');
+    removeCls(b.btn, 'miss');
+    a.btn.setAttribute('aria-label', 'كارت مقلوب');
+    b.btn.setAttribute('aria-label', 'كارت مقلوب');
+    photoMem.locked = false;
+    var p = document.getElementById('praise');
+    if (p) p.textContent = '';
+  }, 950);
+}
+
+function photoMemDone() {
+  happySound();
+  playClip('say-bravo');
+  photoDone({
+    title: 'شاطر! طلّعت كل أزواج الصور',
+    stars: photoMem.stars,
+    total: Math.min(PHOTO_MEM_PAIRS, photoState.items.length),
+    onAgain: renderPhotoMemory
+  });
+}
+
+/* ---------- فين الصورة ---------- */
+
+function photoFindBuildRounds() {
+  var rounds = [];
+  for (var i = 0; i < PHOTO_FIND_ROUNDS; i++) {
+    var t = pickOne(photoState.items);
+    var others = pickMany(photoState.items.filter(function (p) { return p.id !== t.id; }),
+                          PHOTO_FIND_CHOICES - 1);
+    rounds.push({
+      target: t,
+      choices: shuffle([{ key: t.id, photo: t }].concat(others.map(function (p) {
+        return { key: p.id, photo: p };
+      })))
+    });
+  }
+  return rounds;
+}
+
+function renderPhotoFind() {
+  saveLast('photos');
+  currentSection = 'photos';
+  photoState.view = 'find';
+  setTitle('فين الصورة');
+  soundBtn.hidden = true;
+  stopAudio();
+  clear();
+  preloadClips(['say-yalla', 'say-bravo', 'say-shater', 'say-tamam', 'say-helw', 'say-batal', 'say-garreb']);
+
+  photoFind.idx = 0;
+  photoFind.stars = 0;
+  photoFind.locked = false;
+  photoFind.rounds = photoFindBuildRounds();
+
+  var head = el('div', 'game-head');
+  var q = el('div', 'question', '');
+  q.id = 'question';
+  var stars = el('div', 'stars', photoStarsHtml(0));
+  stars.id = 'stars';
+  head.appendChild(q);
+  head.appendChild(stars);
+  view.appendChild(head);
+
+  var target = el('div', 'find-target');
+  target.id = 'findTarget';
+  view.appendChild(target);
+
+  var grid = el('div', 'game-grid find-grid');
+  grid.id = 'findGrid';
+  view.appendChild(grid);
+
+  var praise = el('div', 'praise', '');
+  praise.id = 'praise';
+  view.appendChild(praise);
+
+  view.appendChild(photosBackRow());
+
+  photoFindRound(['say-yalla']);
+}
+
+function photoFindRound(introClips) {
+  var r = photoFind.rounds[photoFind.idx];
+  if (!r) { photoFindFinish(); return; }
+  photoFind.locked = false;
+
+  var praise = document.getElementById('praise');
+  if (praise) praise.textContent = '';
+
+  var starEl = document.getElementById('stars');
+  if (starEl) starEl.innerHTML = photoStarsHtml(photoFind.stars);
+
+  var qEl = document.getElementById('question');
+  if (qEl) {
+    qEl.innerHTML = '<span class="q-text">فين الصورة دي؟</span>' +
+                    '<span class="q-step">' + toArabicDigits(photoFind.idx + 1) +
+                    ' من ' + toArabicDigits(PHOTO_FIND_ROUNDS) + '</span>';
+  }
+
+  var target = document.getElementById('findTarget');
+  if (target) {
+    target.innerHTML = '<img src="' + r.target.src + '" alt="">';
+  }
+
+  var grid = document.getElementById('findGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  r.choices.forEach(function (c) {
+    var b = el('button', 'game-card find-card');
+    b.setAttribute('data-key', c.key);
+    b.setAttribute('aria-label', 'صورة');
+    b.innerHTML = '<img src="' + c.photo.src + '" alt="">';
+    b.addEventListener('click', function () { photoFindAnswer(b, c, r); });
+    grid.appendChild(b);
+  });
+
+  var seq = (introClips || []).concat(['say-hw-next']);
+  setTimeout(function () {
+    if (photoState.view === 'find' && currentSection === 'photos') playSequence(seq);
+  }, 220);
+}
+
+function photoFindAnswer(btn, choice, round) {
+  if (photoFind.locked) return;
+  var praise = document.getElementById('praise');
+
+  if (choice.key === round.target.id) {
+    photoFind.locked = true;
+    btn.classList.add('correct');
+    photoFind.stars++;
+
+    var starEl = document.getElementById('stars');
+    if (starEl) starEl.innerHTML = photoStarsHtml(photoFind.stars);
+
+    var pi = randomInt(PRAISE.length);
+    if (praise) praise.textContent = PRAISE[pi];
+    happySound();
+    playClip(PRAISE_CLIPS[pi]);
+
+    var last = photoFind.idx >= photoFind.rounds.length - 1;
+    setTimeout(function () {
+      if (photoState.view !== 'find' || currentSection !== 'photos') return;
+      if (last) { photoFindFinish(); return; }
+      photoFind.idx++;
+      photoFindRound(['say-hw-next']);
+    }, 1900);
+  } else {
+    removeCls(btn, 'wrong');
+    void btn.offsetWidth;
+    btn.className += ' wrong';
+    setTimeout(function () { removeCls(btn, 'wrong'); }, 600);
+    softWrongSound();
+    if (praise) praise.textContent = 'جرّب تاني';
+    playClip('say-garreb');
+  }
+}
+
+function photoFindFinish() {
+  happySound();
+  playClip('say-bravo');
+  photoDone({
+    title: 'شاطر! لقيت كل الصور',
+    stars: photoFind.stars,
+    total: PHOTO_FIND_ROUNDS,
+    onAgain: renderPhotoFind
+  });
+}
+
+/* شاشة الخلاص: نفس شكل brainDone بالظبط، بس بأيقونات SVG من غير إيموجي */
+function photoDone(o) {
+  photoState.view = 'done';
+  setTitle('صوري');
+  soundBtn.hidden = true;
+  soundBtn.onclick = null;
+  stopAudio();
+  clear();
+
+  var box = el('div', 'hw-done brain-done');
+  box.innerHTML =
+    '<div class="hw-big pdone-ic">' + DEEN_ICONS.star + '</div>' +
+    '<div class="hw-done-title">' + o.title + '</div>' +
+    '<div class="hw-done-stars">' + photoStarsHtml(o.stars) + ' من ' +
+      toArabicDigits(o.total) + '</div>';
+
+  var again = el('button', 'tile hw-again');
+  again.setAttribute('aria-label', 'العب تاني');
+  again.innerHTML = '<span class="t-svg">' + DEEN_ICONS.refresh + '</span>' +
+                    '<span class="t-label">العب تاني</span>';
+  again.addEventListener('click', function () { tapSound(); o.onAgain(); });
+  box.appendChild(again);
+
+  var other = el('button', 'tile hw-again brain-other');
+  other.setAttribute('aria-label', 'لعبة تانية');
+  other.innerHTML = '<span class="t-svg">' + DEEN_ICONS.game + '</span>' +
+                    '<span class="t-label">لعبة تانية</span>';
+  other.addEventListener('click', function () { tapSound(); renderPhotos(); });
+  box.appendChild(other);
+
+  view.appendChild(box);
+}
 
 /* ---------------- routing ---------------- */
 
@@ -1844,6 +3292,8 @@ function openSection(id) {
   else if (id === 'smart') renderSmart();
   else if (id === 'videos') renderVideos();
   else if (id === 'homework') renderHomework();
+  else if (id === 'deen') renderDeen();
+  else if (id === 'photos') renderPhotos();
   else if (CONTENT[id]) renderContent(id);
   else renderHome();
 }

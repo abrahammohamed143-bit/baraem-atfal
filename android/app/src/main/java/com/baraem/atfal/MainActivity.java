@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -28,6 +30,54 @@ public class MainActivity extends Activity {
     private static final String ASSETS_HOST = "appassets.androidplatform.net";
 
     private WebView webView;
+
+    /* منتقي الصور: بنحتفظ بالكول باك بتاع الـ WebView لحد ما المستخدم يختار */
+    private static final int REQ_PICK_IMAGES = 1001;
+    private ValueCallback<Uri[]> filePathCallback;
+
+    private boolean openImagePicker(ValueCallback<Uri[]> callback) {
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+        }
+        filePathCallback = callback;
+
+        Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("image/*");
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(Intent.createChooser(pick, "اختار صور"), REQ_PICK_IMAGES);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            filePathCallback = null;
+            return false;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQ_PICK_IMAGES) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        if (filePathCallback == null) {
+            return;
+        }
+        Uri[] results = null;
+        if (resultCode == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                int count = data.getClipData().getItemCount();
+                results = new Uri[count];
+                for (int i = 0; i < count; i++) {
+                    results[i] = data.getClipData().getItemAt(i).getUri();
+                }
+            } else if (data.getData() != null) {
+                results = new Uri[]{data.getData()};
+            }
+        }
+        filePathCallback.onReceiveValue(results);
+        filePathCallback = null;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,10 +110,47 @@ public class MainActivity extends Activity {
                 return openOutside(request.getUrl());
             }
         });
-        webView.setWebChromeClient(new WebChromeClient());
+        // قسم «صوري» بيضيف صور من جاليري الجهاز عن طريق input type=file جوه الصفحة،
+        // فلازم نفتح منتقي الصور بنفسنا (الـ WebView مابيفتحهوش لوحده).
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                return openImagePicker(callback);
+            }
+        });
+
+        // زرار «افتح في يوتيوب» جوه التطبيق: بيفتح تطبيق يوتيوب نفسه لو متسطّب،
+        // ولو مش متسطّب بيفتح اللينك في المتصفح.
+        webView.addJavascriptInterface(new YouTubeBridge(), "BaraemApp");
 
         setContentView(webView);
         webView.loadUrl(START_URL);
+    }
+
+    /** الواجهة الوحيدة المتاحة للصفحة: فتح فيديو في يوتيوب بره التطبيق. */
+    private class YouTubeBridge {
+
+        @JavascriptInterface
+        public void openYouTube(String videoId) {
+            if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
+                return;
+            }
+            final Uri page = Uri.parse("https://www.youtube.com/watch?v=" + videoId);
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, page));
+                } catch (ActivityNotFoundException e) {
+                    // مفيش تطبيق يوتيوب ومفيش متصفح: بنحاول بلينك الـ app المباشر
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("vnd.youtube:" + videoId)));
+                    } catch (ActivityNotFoundException ignored) {
+                        // مفيش حاجة تفتح الفيديو على الجهاز ده
+                    }
+                }
+            });
+        }
     }
 
     private boolean openOutside(Uri uri) {

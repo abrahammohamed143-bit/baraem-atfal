@@ -240,6 +240,7 @@ body.video-open{overflow:hidden}
 .video-bar-title{
   flex:1;min-width:0;text-align:center;color:#fff;line-height:1.3;
   font-size:clamp(14px,4vw,18px);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
 }
 .video-close{
   flex:0 0 auto;border:none;border-radius:999px;background:#fff;color:#c62828;
@@ -264,6 +265,111 @@ body.video-open{overflow:hidden}
 .videos-offline .vo-text{
   font-size:clamp(14px,3.9vw,17px);font-weight:700;color:#5d4037;line-height:1.8;
 }
+
+/* ---------- فيديوهات دين: الوضوء والصلاة ---------- */
+.dv-note{margin-bottom:14px}
+.dv-group{margin-top:6px}
+.dv-h{
+  display:flex;align-items:center;gap:8px;margin:4px 2px 10px;
+  font-size:clamp(18px,5.2vw,24px);color:#00695c;
+}
+.dv-h .deen-svg svg{width:clamp(26px,7.4vw,34px);height:clamp(26px,7.4vw,34px);stroke-width:1.9}
+.dv-grid{grid-template-columns:1fr}
+.video-card .vc-play svg{width:56%;height:56%;display:block}
+
+/* زرار «افتح في يوتيوب» جوه شاشة الفيديو: بيبان دايمًا، وبيوضّح أكتر لو التضمين مقفول */
+.video-foot{display:flex;justify-content:center;padding:12px 2px 2px}
+.video-yt{
+  display:inline-flex;align-items:center;gap:8px;
+  border:none;border-radius:999px;background:#fff;color:#c2185b;
+  font-family:inherit;font-size:clamp(15px,4.2vw,18px);font-weight:800;
+  padding:12px 20px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.3);
+}
+.video-yt:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.video-yt .deen-svg svg{width:22px;height:22px}
+.video-blocked{
+  margin:10px auto 0;max-width:640px;text-align:center;
+  background:#fff3e0;color:#8d4b00;border:2px solid #ffb74d;border-radius:16px;
+  padding:10px 14px;font-size:clamp(13px,3.7vw,16px);font-weight:700;line-height:1.7;
+}
+.video-blocked[hidden]{display:none}
+@media (min-width:560px){ .dv-grid{grid-template-columns:1fr 1fr} }
+
+/* ---------- صوري ---------- */
+.photo-note{
+  background:#fff;border:3px dashed #ce93d8;border-radius:20px;
+  padding:10px 12px;margin:6px 0 12px;
+  font-size:clamp(13px,3.7vw,16px);line-height:1.7;color:#6a1b9a;font-weight:700;
+}
+.photo-flash{
+  margin:0 0 12px;padding:10px 12px;text-align:center;
+  background:#ede7f6;border:2px solid #b39ddb;border-radius:16px;
+  font-size:clamp(13px,3.7vw,16px);color:#4a148c;font-weight:700;
+}
+.photo-flash[hidden]{display:none}
+.photo-games{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.photo-game{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  padding:14px 10px;border:none;border-radius:24px;background:#8e24aa;color:#fff;
+  font-family:inherit;cursor:pointer;
+  box-shadow:0 6px 0 rgba(0,0,0,.18), inset 0 -6px 0 rgba(0,0,0,.08);
+}
+.photo-game:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.photo-game.need{background:#b39ddb}
+.photo-game .pg-ic{display:flex;align-items:center;justify-content:center}
+.photo-game .pg-ic svg{width:clamp(34px,9.5vw,46px);height:clamp(34px,9.5vw,46px);stroke-width:1.8}
+.photo-game .pg-label{font-size:clamp(15px,4.4vw,20px);font-weight:800;text-align:center}
+.photo-game .pg-hint{font-size:clamp(11px,3.2vw,14px);line-height:1.5;text-align:center;opacity:.95}
+.photo-head{display:flex;align-items:center;gap:10px;margin:2px 2px 10px}
+.photo-head .ph-count{flex:1;font-size:clamp(16px,4.6vw,21px);color:#6a1b9a}
+.photo-add{
+  display:inline-flex;align-items:center;gap:6px;
+  border:none;border-radius:999px;background:#8e24aa;color:#fff;
+  font-family:inherit;font-size:clamp(13px,3.8vw,17px);font-weight:800;
+  padding:10px 16px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18);
+}
+.photo-add:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.photo-add .deen-svg svg{width:20px;height:20px}
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.photo-thumb{
+  position:relative;border-radius:18px;overflow:hidden;background:#ede7f6;
+  border:3px solid #ce93d8;aspect-ratio:1/1;box-shadow:var(--shadow);
+}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-del{
+  position:absolute;top:4px;left:4px;width:34px;height:34px;padding:0;
+  border-radius:50%;border:2px solid #fff;background:rgba(198,40,40,.94);color:#fff;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.photo-del svg{width:18px;height:18px}
+.photo-empty{
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+  padding:24px 16px 26px;text-align:center;background:#fff;
+  border:3px dashed #ce93d8;border-radius:26px;box-shadow:var(--shadow);
+}
+.photo-empty .pe-ic{color:#8e24aa;display:flex}
+.photo-empty .pe-ic svg{width:clamp(54px,16vw,76px);height:clamp(54px,16vw,76px);stroke-width:1.6}
+.photo-empty .pe-title{font-size:clamp(19px,5.4vw,25px);color:#6a1b9a}
+.photo-empty .pe-text{font-size:clamp(14px,3.9vw,17px);color:#4e342e;line-height:1.8;font-weight:700}
+.photo-hint{margin-top:12px;text-align:center;font-size:clamp(12px,3.4vw,15px);color:#795548;line-height:1.7}
+
+/* كروت الذاكرة بصور الطفل */
+.mem-face.mem-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.mem-back svg{width:clamp(30px,9vw,46px);height:clamp(30px,9vw,46px);stroke-width:1.8;color:#fff}
+
+/* فين الصورة */
+.find-target{display:flex;justify-content:center;margin:4px 0 12px}
+.find-target img{
+  width:clamp(132px,42vw,210px);aspect-ratio:1/1;object-fit:cover;
+  border-radius:22px;border:4px solid #ce93d8;box-shadow:var(--shadow);
+}
+.find-card{padding:0;overflow:hidden;min-height:0;border-radius:24px}
+.find-card img{width:100%;height:100%;object-fit:cover;display:block;aspect-ratio:1/1}
+.pstar{display:inline-flex;align-items:center;color:#f9a825;vertical-align:-3px}
+.pstar svg{width:18px;height:18px}
+.hw-done .pdone-ic{display:flex;justify-content:center;animation:pop .7s ease}
+.hw-done .pdone-ic svg{width:clamp(58px,18vw,96px);height:clamp(58px,18vw,96px);color:#f9a825}
+.hw-done .t-svg svg{width:clamp(30px,8.6vw,42px);height:clamp(30px,8.6vw,42px)}
 
 /* دلوقتي بقى فيه ١٣ كارت في الرئيسية: بنقرّب المسافات شوية عشان كلهم يبانوا من غير سكرول */
 @media (max-height:1000px) and (max-width:719px){
@@ -372,3 +478,125 @@ body.video-open{overflow:hidden}
   .tile .t-label{font-size:clamp(12px,3.4vw,16px)}
   .tile.hw-tile{padding:4px 12px}
 }
+
+/* ---------- دين ---------- */
+.t-svg{display:flex;align-items:center;justify-content:center;color:#fff}
+.t-svg svg{width:clamp(34px,10vw,54px);height:clamp(34px,10vw,54px);stroke-width:1.7;filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))}
+.deen-note{
+  background:#fff;border:3px dashed #80cbc4;border-radius:20px;
+  padding:10px 12px;margin:6px 0 12px;
+  font-size:clamp(13px,3.7vw,16px);line-height:1.7;color:#00695c;font-weight:700;
+}
+.deen-menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.deen-topic{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  min-height:20vh;padding:12px 8px;border:none;border-radius:26px;color:#fff;
+  box-shadow:0 6px 0 rgba(0,0,0,.18), inset 0 -6px 0 rgba(0,0,0,.08);
+  cursor:pointer;font-family:inherit;
+}
+.deen-topic:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.deen-topic .dt-ic svg{width:clamp(38px,11vw,56px);height:clamp(38px,11vw,56px);stroke-width:1.7}
+.deen-topic .dt-label{font-size:clamp(16px,4.6vw,22px);text-shadow:0 2px 4px rgba(0,0,0,.25);text-align:center}
+.deen-page{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.deen-card{
+  background:var(--card);border:3px solid var(--line);border-radius:24px;
+  padding:14px 14px 12px;box-shadow:var(--shadow);
+}
+.deen-card.deen-need{border-color:#ffb74d;background:#fffdf3}
+.deen-h{font-size:clamp(17px,4.8vw,23px);color:#00695c;margin-bottom:8px}
+.deen-ayah{
+  font-size:clamp(20px,5.6vw,27px);line-height:2.05;color:#111827;
+  text-align:right;font-weight:700;
+}
+.deen-ayat{display:flex;flex-direction:column;gap:4px}
+.deen-ayah-row{display:flex;gap:8px;align-items:flex-start}
+.deen-ayah-row .deen-ayah{flex:1;min-width:0}
+.deen-aynum{
+  flex:0 0 auto;margin-top:8px;
+  min-width:30px;height:30px;padding:0 6px;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:999px;background:#e0f2f1;color:#00695c;
+  font-size:clamp(12px,3.4vw,15px);
+}
+.deen-basmala{color:#00695c;font-size:clamp(17px,4.8vw,22px);text-align:center;margin-bottom:8px}
+.deen-lines{display:flex;flex-direction:column;gap:7px}
+.deen-line{font-size:clamp(15px,4.4vw,20px);line-height:1.85;color:#263238}
+.deen-steps{margin:0;padding-inline-start:1.7em;list-style-type:arabic-indic}
+.deen-steps .deen-line{margin-bottom:8px}
+.deen-cite{
+  font-size:clamp(12px,3.4vw,15px);color:#795548;margin-top:12px;
+  border-top:2px dashed var(--line);padding-top:9px;line-height:1.6;
+}
+.deen-audio-bar{display:flex;align-items:center;gap:10px;margin-top:12px}
+.deen-audio{
+  width:60px;height:60px;flex:0 0 auto;border-radius:50%;
+  border:3px solid #a5d6a7;background:#e8f5e9;color:#2e7d32;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 0 rgba(0,0,0,.12);cursor:pointer;
+}
+.deen-audio:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+.deen-audio svg{width:30px;height:30px;margin-inline-start:3px}
+.deen-audio-lbl{font-size:clamp(13px,3.7vw,16px);color:#558b2f}
+.deen-back-row{display:flex;justify-content:center;margin:18px 0 6px}
+.deen-back{background:#607d8b;flex-direction:row;gap:8px;padding:12px 22px}
+.deen-back .deen-svg svg{width:26px;height:26px}
+.deen-svg{display:inline-flex;align-items:center}
+.deen-svg svg{width:26px;height:26px}
+@media (min-width:560px){ .deen-topic{min-height:16vh} }
+
+/* ---------- القرآن: سماع وتحفيظ ---------- */
+.q-resume{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;margin:0 0 12px;
+  border:3px solid #a5d6a7;border-radius:20px;background:#e8f5e9;color:#2e7d32;
+  font-family:inherit;font-size:clamp(14px,4vw,18px);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.10)}
+.q-resume svg{width:22px;height:22px;flex:0 0 auto}
+.q-surahs{gap:10px}
+.q-surah{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;
+  border:3px solid var(--line);border-radius:22px;background:#fff;font-family:inherit;
+  box-shadow:var(--shadow);cursor:pointer;text-align:start;color:var(--ink)}
+.q-surah:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.q-surah-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.q-surah-name{font-size:clamp(19px,5.2vw,25px);color:#00695c}
+.q-surah-meta{font-size:clamp(12px,3.4vw,15px);color:#795548;font-weight:700}
+.q-surah-ic{flex:0 0 auto;width:46px;height:46px;border-radius:50%;background:#e8f5e9;color:#2e7d32;
+  display:flex;align-items:center;justify-content:center;border:3px solid #a5d6a7}
+.q-surah-ic svg{width:24px;height:24px;margin-inline-start:3px}
+.q-head{background:#fff;border:3px solid #b2dfdb;border-radius:22px;padding:12px 14px;box-shadow:var(--shadow)}
+.q-head-name{font-size:clamp(20px,5.6vw,27px);color:#00695c}
+.q-head-sub{font-size:clamp(11px,3.2vw,14px);color:#558b2f;font-weight:700;line-height:1.6;margin-top:4px}
+.q-list{display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.q-ayah{display:flex;gap:10px;align-items:flex-start;background:#fff;border:3px solid transparent;
+  border-radius:18px;padding:10px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+.q-ayah.q-now{border-color:#66bb6a;background:#f1f8e9}
+.q-ayah-text{flex:1;min-width:0;font-size:clamp(20px,5.6vw,27px);line-height:2.05;color:#111827;font-weight:700;text-align:right}
+.q-aynum{flex:0 0 auto;margin-top:6px;min-width:30px;height:30px;padding:0 6px;display:inline-flex;
+  align-items:center;justify-content:center;border-radius:999px;background:#e0f2f1;color:#00695c;
+  font-size:clamp(12px,3.4vw,15px)}
+.q-player{position:sticky;bottom:8px;z-index:6;display:flex;flex-direction:column;gap:8px;
+  background:rgba(255,255,255,.96);border:3px solid #b2dfdb;border-radius:24px;padding:10px 12px;
+  box-shadow:0 8px 20px rgba(0,0,0,.14)}
+.q-modes{display:flex;gap:8px}
+.q-mode{flex:1;padding:9px 6px;border-radius:16px;border:3px solid #cfd8dc;background:#fff;
+  font-family:inherit;font-size:clamp(14px,4vw,17px);color:#455a64;cursor:pointer}
+.q-mode.q-on{background:#00695c;border-color:#004d40;color:#fff}
+.q-status{display:flex;align-items:center;gap:8px;min-height:22px;font-size:clamp(13px,3.8vw,16px);color:#37474f}
+.q-dot{width:10px;height:10px;border-radius:50%;background:#b0bec5;flex:0 0 auto}
+.q-status.q-load .q-dot{background:#42a5f5;animation:qpulse 1s infinite}
+.q-status.q-a .q-dot{background:#43a047}
+.q-status.q-b .q-dot{background:#fb8c00}
+.q-status.q-gap .q-dot{background:#8e24aa;animation:qpulse .8s infinite}
+.q-status.q-done .q-dot{background:#2e7d32}
+.q-status.q-warn .q-dot{background:#e53935}
+@keyframes qpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+.q-controls{display:flex;align-items:center;justify-content:center;gap:14px}
+.q-btn{width:58px;height:58px;border-radius:50%;border:3px solid #cfd8dc;background:#fff;color:#37474f;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.10)}
+.q-btn svg{width:26px;height:26px}
+.q-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.10)}
+.q-play{width:76px;height:76px;background:#2e7d32;border-color:#1b5e20;color:#fff}
+.q-play svg{width:34px;height:34px;margin-inline-start:2px}
+.q-rep.q-on{background:#ffe0b2;border-color:#fb8c00;color:#e65100}
+.q-gaps{display:flex;gap:6px;flex-wrap:wrap}
+.q-gaps[hidden]{display:none}
+.q-chip{flex:1;min-width:74px;padding:7px 4px;border-radius:14px;border:3px solid #cfd8dc;background:#fff;
+  font-family:inherit;font-size:clamp(12px,3.4vw,14px);color:#45545c;cursor:pointer}
+.q-chip.q-on{background:#ede7f6;border-color:#7e57c2;color:#4527a0}

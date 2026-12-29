@@ -2,6 +2,14 @@ plugins {
     id "com.android.application"
 }
 
+// مفتاح التوقيع الثابت بتاع براعم: كل النسخ الجاية لازم تتوقّع بنفس المفتاح،
+// عشان التحديث يتركب فوق النسخة القديمة من غير ما المستخدم يشيل التطبيق.
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
 android {
     namespace "com.baraem.atfal"
     compileSdk 35
@@ -10,13 +18,25 @@ android {
         applicationId "com.baraem.atfal"
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        versionCode 6
+        versionName "1.4"
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file("baraem-release.jks")
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
         }
     }
 

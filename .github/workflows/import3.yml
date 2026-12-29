@@ -1,0 +1,49 @@
+name: Import source archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the source archive
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip 'https://github.com/abrahammohamed143-bit/baraem-atfal/releases/download/src-import-1/baraem-src-6b.zip'
+          ls -l /tmp/src.zip
+          unzip -tq /tmp/src.zip | tail -1
+
+      - name: Unpack and commit
+        run: |
+          set -e
+          unzip -o /tmp/src.zip -d .
+          git config user.name "Baraem Build"
+          git config user.email "abrahammohamed143@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "استيراد كود النسخة 6: قسم الدين والقرآن (المنشاوي) والفيديوهات وقسم «صوري»"
+            git push
+          fi
+
+      - name: Run the site deploy and the signed APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+          sleep 5
+          gh workflow run build-android-apk.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Remove the temporary source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete src-import-1 --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true

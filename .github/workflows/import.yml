@@ -1,0 +1,40 @@
+name: Import source archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack the uploaded archive into the repository
+        run: |
+          set -e
+          F=$(ls baraem-src*.zip 2>/dev/null | head -1 || true)
+          if [ -z "$F" ]; then echo "no archive to import"; exit 0; fi
+          unzip -o "$F" -d .
+          rm -f "$F"
+          git config user.name "Baraem Build"
+          git config user.email "abrahammohamed143@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "استيراد كود النسخة 6: قسم الدين والقرآن (المنشاوي) والفيديوهات وقسم «صوري»"
+            git push
+          fi
+
+      - name: Run the site deploy and the signed APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+          sleep 5
+          gh workflow run build-android-apk.yml --repo "$GITHUB_REPOSITORY" --ref main
